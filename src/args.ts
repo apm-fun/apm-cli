@@ -29,7 +29,7 @@ export type ParsedCliCommand =
   | { kind: "status" }
   | { kind: "ops"; keyword?: string; refresh: boolean }
   | { kind: "schema"; operation: string; refresh: boolean }
-  | { kind: "call"; operation: string; args: Record<string, unknown> }
+  | { kind: "call"; operation: string; args: Record<string, unknown>; summary?: boolean }
   | { kind: "task_create"; operation: string; idempotencyKey: string; body: Record<string, unknown> }
   | { kind: "task_get"; operation: string; id: string }
   | { kind: "task_patch"; operation: string; id: string; ifMatch: string; patch: Record<string, unknown> }
@@ -46,6 +46,7 @@ const FLAG_OPTIONS = {
   headless: { type: "boolean" },
   refresh: { type: "boolean" },
   "close-position": { type: "boolean" },
+  full: { type: "boolean" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
   json: { type: "string" },
@@ -228,9 +229,14 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
       return { kind: "task_get", operation: MCP_OPS.taskGet, id: req(idArg, "task id: apm-fun task get <id>") };
     },
     list: async (_arg, values) => {
-      allow(values, ["label", "limit", "cursor"]);
+      allow(values, ["label", "limit", "cursor", "full"]);
       const query = buildQuery(values, ["label", "limit", "cursor"]);
-      return { kind: "call", operation: MCP_OPS.taskList, args: Object.keys(query).length ? { query } : {} };
+      return {
+        kind: "call",
+        operation: MCP_OPS.taskList,
+        args: Object.keys(query).length ? { query } : {},
+        summary: values.full !== true,
+      };
     },
     patch: async (idArg, values, deps) => {
       allow(values, ["if-match", "json"]);

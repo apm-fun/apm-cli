@@ -47,9 +47,11 @@ npx -y @apm-fun/cli@0.1.0 task delete <task_id> --if-match "<etag>"
 ## List and Inspect Results
 
 ```bash
-npx -y @apm-fun/cli@0.1.0 task list [--label <label>] [--limit <n>] [--cursor <c>]
+npx -y @apm-fun/cli@0.1.0 task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
 npx -y @apm-fun/cli@0.1.0 task trades <task_id> [--page <n>] [--limit <n>] [--outcome <success|failed|filtered>] [--since <rfc3339>]
 npx -y @apm-fun/cli@0.1.0 task orders <task_id> [--limit <n>] [--cursor <c>]
 npx -y @apm-fun/cli@0.1.0 task positions <task_id>
 npx -y @apm-fun/cli@0.1.0 task performance <task_id>
 ```
+
+`task list` prints a short summary per task (`task_id`, `name`, `chain`, `status`, `version`, `run_state`, `run_reason`, `labels`, `updated_at`) plus `next_cursor`. Read one task's full spec and ETag with `task get <task_id>`; use `task list --full` only when you need every spec at once.

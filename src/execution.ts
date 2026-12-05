@@ -157,10 +157,32 @@ export async function executeSchema(
   };
 }
 
+// One line of facts per task: the full spec (hundreds of lines each) stays behind `task get` / `--full`.
+function summarizeTaskList(envelope: { response?: unknown }): unknown {
+  const response = envelope.response as { data?: unknown; meta?: { next_cursor?: unknown } } | undefined;
+  if (!Array.isArray(response?.data)) return undefined;
+  const tasks = response.data.map((task: Record<string, unknown>) => {
+    const runState = task.run_state as { state?: unknown; reason?: unknown } | undefined;
+    return {
+      task_id: task.task_id,
+      name: task.name,
+      chain: task.chain,
+      status: task.status,
+      version: task.version,
+      run_state: runState?.state,
+      run_reason: runState?.reason ?? null,
+      labels: task.labels,
+      updated_at: task.updated_at,
+    };
+  });
+  return { tasks, next_cursor: response.meta?.next_cursor ?? null, hint: "Full spec: task get <task_id>, or task list --full." };
+}
+
 export async function executeCall(
   invoker: McpInvoker,
   operation: string,
   args: Record<string, unknown>,
+  summary = false,
 ): Promise<ExecutionOutput> {
   if (GUARDED_ORDER_OPS.has(operation)) {
     return {
@@ -183,7 +205,8 @@ export async function executeCall(
   if (hasIfMatch && envelope?.status === 412) {
     return preconditionFailedOutput(envelope);
   }
-  return { exitCode: result!.isError ? 1 : 0, data: payload ?? result };
+  const summarized = summary && envelope?.status === 200 ? summarizeTaskList(envelope) : undefined;
+  return { exitCode: result!.isError ? 1 : 0, data: summarized ?? payload ?? result };
 }
 
 export async function executeTaskCreate(

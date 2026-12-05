@@ -80,7 +80,7 @@ npx -y @apm-fun/cli@0.1.0 task resume <task_id> --if-match "<etag>"
 ### 2. 怎样查询一个策略任务的收益与执行结果
 
 ```bash
-# 查看任务列表与单条任务详情（含 headers.etag 返回的当前 ETag）
+# 查看任务列表（每个任务一条摘要；加 --full 输出完整配置），并读取单条任务及其 ETag
 npx -y @apm-fun/cli@0.1.0 task list
 npx -y @apm-fun/cli@0.1.0 task get <task_id>
 

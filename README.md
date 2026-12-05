@@ -80,7 +80,7 @@ npx -y @apm-fun/cli@0.1.0 task resume <task_id> --if-match "<etag>"
 ### 2. Inspect a Strategy Task's Performance and Results
 
 ```bash
-# List tasks and read a specific task (with its current ETag from headers.etag)
+# List tasks (short summary per task; add --full for complete specs) and read one task with its ETag
 npx -y @apm-fun/cli@0.1.0 task list
 npx -y @apm-fun/cli@0.1.0 task get <task_id>
 

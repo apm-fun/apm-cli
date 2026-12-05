@@ -97,6 +97,7 @@ describe("CLI argument-to-tool-call mapping (authoritative server contract)", ()
       kind: "call",
       operation: MCP_OPS.taskList,
       args: { query: { label: "whales", limit: 20, cursor: "c1" } },
+      summary: true,
     });
 
     // Pause, resume, delete require --if-match; close_position is query string "true" only when given
@@ -311,5 +312,54 @@ describe("CLI argument-to-tool-call mapping (authoritative server contract)", ()
       /must be a JSON object/,
     );
     await expect(parseCliArgs(["status", "--bogus"])).rejects.toThrow(/Unknown flag/);
+  });
+});
+
+describe("task list summary", () => {
+  const envelope = {
+    status: 200,
+    headers: {},
+    response: {
+      data: [
+        {
+          task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, labels: ["x"],
+          updated_at: "2026-11-16T13:26:15.634Z", run_state: { state: "stopped", reason: "low_balance" },
+          spec: { strategies: [{ id: "main" }], exec: { buy: {} } },
+        },
+      ],
+      meta: { request_id: "r", next_cursor: "cur-2" },
+    },
+  };
+  const invoker = {
+    listTools: async () => [],
+    callTool: async () => ({ content: [{ type: "text" as const, text: JSON.stringify(envelope) }] }),
+  };
+
+  it("prints one summary per task by default and drops the spec", async () => {
+    const { parseCliArgs } = await import("../src/args.js");
+    const { executeCall } = await import("../src/execution.js");
+    const cmd = await parseCliArgs(["task", "list"]);
+    if (cmd.kind !== "call") throw new Error("expected call");
+    expect(cmd.summary).toBe(true);
+    const out = await executeCall(invoker, cmd.operation, cmd.args, cmd.summary === true);
+    expect(out.exitCode).toBe(0);
+    expect(out.data).toEqual({
+      tasks: [{
+        task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2,
+        run_state: "stopped", run_reason: "low_balance", labels: ["x"], updated_at: "2026-11-16T13:26:15.634Z",
+      }],
+      next_cursor: "cur-2",
+      hint: expect.stringContaining("task get"),
+    });
+  });
+
+  it("--full returns the server envelope unchanged and is not sent to the server", async () => {
+    const { parseCliArgs } = await import("../src/args.js");
+    const { executeCall } = await import("../src/execution.js");
+    const cmd = await parseCliArgs(["task", "list", "--full", "--limit", "5"]);
+    if (cmd.kind !== "call") throw new Error("expected call");
+    expect(cmd.args).toEqual({ query: { limit: 5 } });
+    const out = await executeCall(invoker, cmd.operation, cmd.args, cmd.summary === true);
+    expect(out.data).toEqual(envelope);
   });
 });

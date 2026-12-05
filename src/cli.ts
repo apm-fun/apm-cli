@@ -38,7 +38,7 @@ Usage:
   apm-fun task validate --json <@file|-|inline>
   apm-fun task create --json <@file|-|inline> [--idempotency-key <key>]
   apm-fun task get <id>
-  apm-fun task list [--label <label>] [--limit <n>] [--cursor <c>]
+  apm-fun task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
   apm-fun task patch <id> --if-match <etag> --json <@file|-|inline>
   apm-fun task pause <id> --if-match <etag> [--close-position]
   apm-fun task resume <id> --if-match <etag>
@@ -116,7 +116,7 @@ async function main(): Promise<void> {
       result = await executeSchema(invoker, command.operation, command.refresh);
       break;
     case "call":
-      result = await executeCall(invoker, command.operation, command.args);
+      result = await executeCall(invoker, command.operation, command.args, command.summary === true);
       break;
     case "task_create":
       result = await executeTaskCreate(invoker, {
