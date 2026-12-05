@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "apm",
+  "version": "0.1.0",
+  "description": "APM Agent Skill for 24/7 on-chain strategy tasks, copy trading, sniping, and spot orders via @apm-fun/cli.",
+  "author": {
+    "name": "APM",
+    "url": "https://apm.fun"
+  },
+  "homepage": "https://apm.fun",
+  "repository": "https://github.com/apm-fun/apm-cli",
+  "license": "MIT",
+  "skills": "./skills/"
+}

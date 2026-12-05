@@ -1,0 +1,51 @@
+{
+  "name": "@apm-fun/cli",
+  "version": "0.1.0",
+  "description": "Thin MCP CLI and Agent Skill for APM on-chain strategy tasks and spot orders.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "apm-fun": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    ".claude-plugin",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "apm",
+    "apm-fun",
+    "mcp",
+    "cli",
+    "agent-skill",
+    "solana",
+    "bsc",
+    "copy-trading",
+    "crypto-trading"
+  ],
+  "homepage": "https://apm.fun",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/apm-fun/apm-cli.git"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}

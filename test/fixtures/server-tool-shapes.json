@@ -1,0 +1,727 @@
+{
+ "cancelCellOrder": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "chain": {
+       "description": "Chain whose enabled Cell gateway holds the order (solana, bsc, or robinhood).",
+       "enum": [
+        "solana",
+        "bsc",
+        "robinhood"
+       ],
+       "type": "string"
+      },
+      "order_id": {
+       "description": "Order ID returned by the Cell gateway.",
+       "maxLength": 128,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "chain",
+      "order_id"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/cells/{chain}/orders/{order_id}/cancel",
+  "scopes": [
+   "orders:cancel"
+  ]
+ },
+ "createStrategyTask": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "body": {
+     "type": "object"
+    },
+    "headers": {
+     "additionalProperties": false,
+     "properties": {
+      "Idempotency-Key": {
+       "description": "8-128 character key for this create intent. Reuse the same key and body when retrying.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "Idempotency-Key"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "headers",
+    "body"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/strategy-tasks",
+  "scopes": [
+   "copytrade:write"
+  ]
+ },
+ "deleteStrategyTask": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "headers": {
+     "additionalProperties": false,
+     "properties": {
+      "If-Match": {
+       "description": "Current ETag from a prior read or write; required for optimistic concurrency.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "If-Match"
+     ],
+     "type": "object"
+    },
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    },
+    "query": {
+     "additionalProperties": false,
+     "properties": {
+      "close_position": {
+       "default": "false",
+       "description": "On pause or delete, true also closes positions opened by this task. Default false; written on state transitions even when omitted. Deleting without closing preserves open exit orders, which remain available through /v1/orders. Resume does not accept this query.",
+       "enum": [
+        "true",
+        "false"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path",
+    "headers"
+   ],
+   "type": "object"
+  },
+  "method": "DELETE",
+  "path": "/v1/strategy-tasks/{id}",
+  "scopes": [
+   "copytrade:delete"
+  ]
+ },
+ "getCellOrderStatus": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "chain": {
+       "description": "Chain whose enabled Cell gateway holds the order (solana, bsc, or robinhood).",
+       "enum": [
+        "solana",
+        "bsc",
+        "robinhood"
+       ],
+       "type": "string"
+      },
+      "order_id": {
+       "description": "Order ID returned by the Cell gateway.",
+       "maxLength": 128,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "chain",
+      "order_id"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/cells/{chain}/orders/{order_id}/status",
+  "scopes": [
+   "orders:read"
+  ]
+ },
+ "getStrategyTask": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/{id}",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "getStrategyTaskPerformance": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/{id}/performance",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "listStrategyTaskExamples": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "query": {
+     "additionalProperties": false,
+     "properties": {
+      "chain": {
+       "description": "Optional chain filter: solana, bsc, or robinhood. Omit to return examples for all chains.",
+       "enum": [
+        "solana",
+        "bsc",
+        "robinhood"
+       ],
+       "type": "string"
+      },
+      "kind": {
+       "description": "Optional task kind filter: wallet_copy, snipe, x_callout, or pump_callout. Omit to return all kinds.",
+       "enum": [
+        "wallet_copy",
+        "snipe",
+        "x_callout",
+        "pump_callout"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/examples",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "listStrategyTaskOrders": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    },
+    "query": {
+     "additionalProperties": false,
+     "properties": {
+      "chain": {
+       "description": "Filter to one supported account-order chain.",
+       "enum": [
+        "solana",
+        "bsc",
+        "base",
+        "robinhood",
+        "arc"
+       ],
+       "type": "string"
+      },
+      "cursor": {
+       "description": "Cursor from the previous account order page.",
+       "maxLength": 1024,
+       "minLength": 1,
+       "type": "string"
+      },
+      "includeReject": {
+       "default": true,
+       "description": "True by default. False excludes reject/rejected records and historical failed copy-buy market-cap guards; those guards may have executed and spent gas. This is a display filter, not an execution-success denominator.",
+       "type": "boolean"
+      },
+      "limit": {
+       "default": 20,
+       "description": "Maximum account orders returned in one page.",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "orderIds": {
+       "description": "Optional comma-separated order IDs, up to one hundred UUIDs.",
+       "maxLength": 3699,
+       "type": "string"
+      },
+      "side": {
+       "description": "Filter by buy or sell direction.",
+       "enum": [
+        "buy",
+        "sell"
+       ],
+       "type": "string"
+      },
+      "token": {
+       "description": "Filter by token address or mint.",
+       "maxLength": 128,
+       "minLength": 1,
+       "type": "string"
+      },
+      "type": {
+       "description": "Filter by order type.",
+       "enum": [
+        "copy",
+        "take_profit",
+        "stop_loss",
+        "trailing_stop",
+        "timed",
+        "auto",
+        "manual",
+        "external",
+        "stop"
+       ],
+       "type": "string"
+      },
+      "wallet": {
+       "description": "Filter by owned wallet address.",
+       "maxLength": 128,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/{id}/orders",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "listStrategyTaskPositions": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/{id}/positions",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "listStrategyTaskTrades": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    },
+    "query": {
+     "additionalProperties": false,
+     "properties": {
+      "limit": {
+       "default": 20,
+       "description": "Page size. Default 20, maximum 100.",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "outcome": {
+       "description": "Default: available filled/failed/timeout strategy records and attributed external sells; reject rows require filtered. success includes filled strategy trades and attributed external sells, not just orders executed by this task. failed includes failed/timeout records outside the filtered bucket; timeout is an unknown outcome. filtered includes every reject (even balance or route blockers) and historical failed copy-buy market-cap guard records, which may carry a transaction hash. It does not mean harmless skips or no gas spent. These buckets must not be used as an execution success-rate denominator.",
+       "enum": [
+        "success",
+        "failed",
+        "filtered"
+       ],
+       "type": "string"
+      },
+      "page": {
+       "default": 1,
+       "description": "1-based page number. Default 1, maximum 1000.",
+       "maximum": 1000,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "since": {
+       "description": "RFC 3339 UTC lower bound on the trade time, not on updated_at.",
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/{id}/trades",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "listStrategyTasks": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "query": {
+     "additionalProperties": false,
+     "properties": {
+      "cursor": {
+       "description": "Opaque next_cursor from the previous page.",
+       "minLength": 1,
+       "type": "string"
+      },
+      "label": {
+       "description": "Filter to configs carrying this caller-defined label.",
+       "maxLength": 24,
+       "minLength": 1,
+       "type": "string"
+      },
+      "limit": {
+       "default": 50,
+       "description": "Maximum tasks per page, from 1 to 100.",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "pauseStrategyTask": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "headers": {
+     "additionalProperties": false,
+     "properties": {
+      "If-Match": {
+       "description": "Current ETag from a prior read or write; required for optimistic concurrency.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "If-Match"
+     ],
+     "type": "object"
+    },
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    },
+    "query": {
+     "additionalProperties": false,
+     "properties": {
+      "close_position": {
+       "default": "false",
+       "description": "On pause or delete, true also closes positions opened by this task. Default false; written on state transitions even when omitted. Deleting without closing preserves open exit orders, which remain available through /v1/orders. Resume does not accept this query.",
+       "enum": [
+        "true",
+        "false"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path",
+    "headers"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/strategy-tasks/{id}/pause",
+  "scopes": [
+   "copytrade:write"
+  ]
+ },
+ "placeCellOrder": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "body": {
+     "type": "object"
+    },
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "chain": {
+       "description": "Chain whose enabled Cell gateway handles the order (solana, bsc, or robinhood).",
+       "enum": [
+        "solana",
+        "bsc",
+        "robinhood"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "chain"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path",
+    "body"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/cells/{chain}/orders/place",
+  "scopes": [
+   "orders:buy",
+   "orders:sell"
+  ]
+ },
+ "resumeStrategyTask": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "headers": {
+     "additionalProperties": false,
+     "properties": {
+      "If-Match": {
+       "description": "Current ETag from a prior read or write; required for optimistic concurrency.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "If-Match"
+     ],
+     "type": "object"
+    },
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path",
+    "headers"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/strategy-tasks/{id}/resume",
+  "scopes": [
+   "copytrade:write"
+  ]
+ },
+ "updateStrategyTask": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "body": {
+     "type": "object"
+    },
+    "headers": {
+     "additionalProperties": false,
+     "properties": {
+      "If-Match": {
+       "description": "Current ETag from a prior read or write; required for optimistic concurrency.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "If-Match"
+     ],
+     "type": "object"
+    },
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path",
+    "headers",
+    "body"
+   ],
+   "type": "object"
+  },
+  "method": "PATCH",
+  "path": "/v1/strategy-tasks/{id}",
+  "scopes": [
+   "copytrade:write"
+  ]
+ },
+ "validateStrategyTask": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "body": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "body"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/strategy-tasks/validate",
+  "scopes": [
+   "copytrade:read"
+  ]
+ }
+}

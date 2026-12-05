@@ -1,0 +1,21 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "apm-fun",
+  "description": "Official APM plugin marketplace for 24/7 on-chain strategy tasks and spot orders.",
+  "owner": {
+    "name": "APM",
+    "url": "https://apm.fun"
+  },
+  "plugins": [
+    {
+      "name": "apm",
+      "description": "APM Agent Skill for configuring 24/7 on-chain strategy tasks, inspecting results, and placing spot orders via @apm-fun/cli.",
+      "version": "0.1.0",
+      "author": {
+        "name": "APM",
+        "url": "https://apm.fun"
+      },
+      "source": "./"
+    }
+  ]
+}
