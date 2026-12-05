@@ -224,7 +224,7 @@ describe("task create/get/patch envelope handling, missing-scope guidance, and d
     expect(callOut.data).toMatchObject({
       error: "MISSING_PERMISSION",
       operation: "createStrategyTask",
-      message: expect.stringContaining("opt-in on the OAuth consent page"),
+      message: expect.stringContaining("opt-in on the consent page"),
     });
 
     const schemaOut = await executeSchema(invoker, "cancelCellOrder");
@@ -232,7 +232,7 @@ describe("task create/get/patch envelope handling, missing-scope guidance, and d
     expect(schemaOut.data).toMatchObject({
       error: "MISSING_PERMISSION",
       operation: "cancelCellOrder",
-      message: expect.stringContaining("opt-in on the OAuth consent page"),
+      message: expect.stringContaining("opt-in on the consent page"),
     });
   });
 

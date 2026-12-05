@@ -26,7 +26,7 @@ function isInputValidationErrorText(text: string): boolean {
 }
 
 export function formatMissingPermissionMessage(operation: string): string {
-  return `Operation '${operation}' is not available in your current OAuth grant (trading permissions are opt-in on the OAuth consent page and require 2FA). Re-run 'apm-fun login' or check 'apm-fun status' and 'apm-fun ops'.`;
+  return `Operation '${operation}' is not offered to this login. Either the permission for it was not granted (buy, sell and cancel are opt-in on the consent page and need 2FA), or this server does not have the operation. Check 'apm-fun status' and 'apm-fun ops'; run 'apm-fun login' again to change permissions.`;
 }
 
 function extractRawPayload(result: McpToolResult): unknown {

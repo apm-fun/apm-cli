@@ -238,3 +238,40 @@ describe("OAuth state, URL security, discovery, and loopback callback hardening"
     }
   });
 });
+
+describe("APM domain allow-list for discovered OAuth endpoints", () => {
+  it("accepts apm.fun and apm-api.com hosts and rejects look-alikes", async () => {
+    const { assertSecureUrl } = await import("../src/config.js");
+    const ok = (u: string) => assertSecureUrl(u, "endpoint", { requireApmFunDomain: true });
+    expect(ok("https://prod.apm-api.com/oauth/authorize")).toBe("https://prod.apm-api.com/oauth/authorize");
+    expect(ok("https://api.apm.fun/mcp")).toBe("https://api.apm.fun/mcp");
+    for (const bad of ["https://evilapm-api.com/x", "https://apm-api.com.evil.com/x", "https://prod.apm-api.com@evil.com/x", "https://evilapm.fun/x"]) {
+      expect(() => ok(bad)).toThrow(/must be on/);
+    }
+  });
+});
+
+describe("loopback callback server shutdown", () => {
+  it("closes even while a keep-alive client connection is still open", async () => {
+    const http = await import("node:http");
+    const { startLoopbackServer } = await import("../src/oauth.js");
+    const loop = await startLoopbackServer("state-1");
+    const agent = new http.Agent({ keepAlive: true });
+    const url = `${loop.redirectUri}?code=abc&state=state-1`;
+    const body = await new Promise<string>((resolve, reject) => {
+      http.get(url, { agent }, (res) => {
+        let data = "";
+        res.on("data", (c) => (data += c));
+        res.on("end", () => resolve(data));
+      }).on("error", reject);
+    });
+    expect(body).toContain("Authorization received");
+    await loop.waitForCallback();
+    const closed = await Promise.race([
+      loop.close().then(() => "closed"),
+      new Promise((r) => setTimeout(() => r("hung"), 1500)),
+    ]);
+    agent.destroy();
+    expect(closed).toBe("closed");
+  });
+});

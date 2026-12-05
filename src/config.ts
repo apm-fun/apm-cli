@@ -2,6 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+// APM serves the MCP endpoint on apm.fun and its OAuth authorization server on apm-api.com.
+const APM_DOMAINS = ["apm.fun", "apm-api.com"];
+
 const pkg = JSON.parse(
   fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 ) as { name: string; version: string };
@@ -45,10 +48,9 @@ export function assertSecureUrl(
   }
   if (
     options?.requireApmFunDomain &&
-    parsed.hostname !== "apm.fun" &&
-    !parsed.hostname.endsWith(".apm.fun")
+    !APM_DOMAINS.some((domain) => parsed.hostname === domain || parsed.hostname.endsWith(`.${domain}`))
   ) {
-    throw new Error(`${label} must be on apm.fun or a subdomain: ${value}`);
+    throw new Error(`${label} must be on ${APM_DOMAINS.join(" or ")} (or a subdomain): ${value}`);
   }
   return parsed.toString();
 }

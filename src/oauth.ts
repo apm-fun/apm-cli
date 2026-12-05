@@ -204,10 +204,32 @@ export async function revokeTokenBestEffort(
   }).catch(() => {});
 }
 
-const SUCCESS_HTML =
-  "<!doctype html><html><body><h1>APM login complete</h1><p>You may close this tab.</p></body></html>";
-const ERROR_HTML =
-  "<!doctype html><html><body><h1>APM login failed</h1><p>Return to your terminal for details.</p></body></html>";
+function callbackPage(title: string, message: string, ok: boolean): string {
+  const accent = ok ? "#FF7F1E" : "#E5484D";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f6f4;--card:#fff;--fg:#17171a;--muted:#6b6b72;--line:#e4e4e0}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e10;--card:#17171a;--fg:#f2f2f0;--muted:#9a9aa2;--line:#2a2a2f}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--fg);
+font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:100%;max-width:420px;padding:32px 28px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:center}
+.mark{width:48px;height:48px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:${accent};color:#fff;font-size:24px;font-weight:700}
+h1{margin:0 0 8px;font-size:20px;font-weight:650}p{margin:0;color:var(--muted)}.brand{margin-top:20px;font-size:13px;letter-spacing:.08em}
+</style></head><body><main><div class="mark" aria-hidden="true">${ok ? "&#10003;" : "!"}</div>
+<h1>${title}</h1><p>${message}</p><p class="brand">APM</p></main></body></html>`;
+}
+
+const SUCCESS_HTML = callbackPage(
+  "Authorization received",
+  "Return to your terminal to finish. You can close this tab.",
+  true,
+);
+const ERROR_HTML = callbackPage(
+  "Login failed",
+  "Return to your terminal for details. You can close this tab.",
+  false,
+);
 
 export async function startLoopbackServer(expectedState: string, timeoutMs = 300_000) {
   let resolveCb!: (url: string) => void;
@@ -229,7 +251,7 @@ export async function startLoopbackServer(expectedState: string, timeoutMs = 300
     // Ignore requests whose state differs instead of settling the login promise.
     if (!verifyState(expectedState, parsed.searchParams.get("state"))) {
       res
-        .writeHead(400, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" })
+        .writeHead(400, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", Connection: "close" })
         .end(ERROR_HTML);
       return;
     }
@@ -238,6 +260,7 @@ export async function startLoopbackServer(expectedState: string, timeoutMs = 300
       .writeHead(hasError ? 400 : 200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
+        Connection: "close",
       })
       .end(hasError ? ERROR_HTML : SUCCESS_HTML);
     if (!settled) {
@@ -271,6 +294,8 @@ export async function startLoopbackServer(expectedState: string, timeoutMs = 300
       new Promise<void>((resolve) => {
         clearTimeout(timer);
         server.close(() => resolve());
+        // A browser keeps its connection alive; without this, close() waits and the CLI never exits.
+        server.closeAllConnections();
       }),
   };
 }
