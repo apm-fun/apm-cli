@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { parseCliArgs } from "./args.js";
+import { MCP_OPS, parseCliArgs } from "./args.js";
 import { clearToolsCache } from "./cache.js";
 import {
   getDefaultConfigDir,
@@ -20,6 +20,7 @@ import {
   executeTaskPatch,
 } from "./execution.js";
 import { withFileLock } from "./lock.js";
+import { executeTaskSwapWallet } from "./swapWallet.js";
 import { createMcpClient } from "./mcp.js";
 import { loginWithOAuth, revokeTokenBestEffort } from "./oauth.js";
 
@@ -40,6 +41,7 @@ Usage:
   apm-fun task get <id>
   apm-fun task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
   apm-fun task patch <id> --if-match <etag> --json <@file|-|inline>
+  apm-fun task swap-wallet --from <address> --to <address> [--chain <chain>] [--label <label>] [--apply]
   apm-fun task pause <id> --if-match <etag> [--close-position]
   apm-fun task resume <id> --if-match <etag>
   apm-fun task delete <id> --if-match <etag> [--close-position]
@@ -133,6 +135,17 @@ async function main(): Promise<void> {
         id: command.id,
         ifMatch: command.ifMatch,
         patch: command.patch,
+      });
+      break;
+    case "task_swap_wallet":
+      result = await executeTaskSwapWallet(invoker, {
+        ops: { walletList: MCP_OPS.walletList, taskList: MCP_OPS.taskList, taskGet: MCP_OPS.taskGet, taskPatch: MCP_OPS.taskPatch,
+          taskPause: MCP_OPS.taskPause, taskResume: MCP_OPS.taskResume, taskPositions: MCP_OPS.taskPositions },
+        from: command.from,
+        to: command.to,
+        chain: command.chain,
+        label: command.label,
+        apply: command.apply,
       });
       break;
     case "order_place":

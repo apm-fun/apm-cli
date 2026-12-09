@@ -16,6 +16,7 @@ export const MCP_OPS = {
   taskOrders: "listStrategyTaskOrders",
   taskPositions: "listStrategyTaskPositions",
   taskPerformance: "getStrategyTaskPerformance",
+  walletList: "listWallets",
   orderPlace: "placeCellOrder",
   orderCancel: "cancelCellOrder",
   orderStatus: "getCellOrderStatus",
@@ -33,6 +34,7 @@ export type ParsedCliCommand =
   | { kind: "task_create"; operation: string; idempotencyKey: string; body: Record<string, unknown> }
   | { kind: "task_get"; operation: string; id: string }
   | { kind: "task_patch"; operation: string; id: string; ifMatch: string; patch: Record<string, unknown> }
+  | { kind: "task_swap_wallet"; from: string; to: string; chain?: string; label?: string; apply: boolean }
   | { kind: "order_place"; operation: string; chain: string; side: "buy" | "sell"; requestId: string; body: Record<string, unknown> }
   | { kind: "order_cancel"; operation: string; chain: string; orderId: string };
 
@@ -47,6 +49,7 @@ const FLAG_OPTIONS = {
   refresh: { type: "boolean" },
   "close-position": { type: "boolean" },
   full: { type: "boolean" },
+  apply: { type: "boolean" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
   json: { type: "string" },
@@ -62,6 +65,8 @@ const FLAG_OPTIONS = {
   since: { type: "string" },
   "request-id": { type: "string" },
   scope: { type: "string" },
+  from: { type: "string" },
+  to: { type: "string" },
 } as const;
 
 type FlagValues = Partial<Record<keyof typeof FLAG_OPTIONS, string | boolean>>;
@@ -245,6 +250,18 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
       const patch = (await jsonOf(values, deps, "task patch"))!;
       if (Object.keys(patch).length === 0) throw new Error("task patch requires at least one field in --json");
       return { kind: "task_patch", operation: MCP_OPS.taskPatch, id, ifMatch, patch };
+    },
+    "swap-wallet": async (_arg, values) => {
+      allow(values, ["from", "to", "chain", "label", "apply"]);
+      const usage = "apm-fun task swap-wallet --from <address> --to <address>";
+      return {
+        kind: "task_swap_wallet",
+        from: req(values.from as string | undefined, `--from <address>: ${usage}`),
+        to: req(values.to as string | undefined, `--to <address>: ${usage}`),
+        chain: (values.chain as string | undefined)?.trim() || undefined,
+        label: (values.label as string | undefined)?.trim() || undefined,
+        apply: values.apply === true,
+      };
     },
     pause: taskTransitionSpec(MCP_OPS.taskPause, "pause", true),
     resume: taskTransitionSpec(MCP_OPS.taskResume, "resume", false),

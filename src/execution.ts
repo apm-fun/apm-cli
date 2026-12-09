@@ -29,7 +29,7 @@ export function formatMissingPermissionMessage(operation: string): string {
   return `Operation '${operation}' is not offered to this login. Either the permission for it was not granted (buy, sell and cancel are opt-in on the consent page and need 2FA), or this server does not have the operation. Check 'apm-fun status' and 'apm-fun ops'; run 'apm-fun login' again to change permissions.`;
 }
 
-function extractRawPayload(result: McpToolResult): unknown {
+export function extractRawPayload(result: McpToolResult): unknown {
   if (result.structuredContent !== undefined) return result.structuredContent;
   const text = (result.content ?? []).find(
     (item) => item.type === "text" && typeof item.text === "string",
@@ -42,7 +42,7 @@ function extractRawPayload(result: McpToolResult): unknown {
   }
 }
 
-function asEnvelope(payload: unknown): ServerEnvelope | null {
+export function asEnvelope(payload: unknown): ServerEnvelope | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const rec = payload as Record<string, unknown>;
   if (typeof rec.status !== "number" || !("response" in rec)) return null;
@@ -92,7 +92,7 @@ function preconditionFailedOutput(envelope: ServerEnvelope): ExecutionOutput {
   };
 }
 
-async function invokeTool(
+export async function invokeTool(
   invoker: McpInvoker,
   operation: string,
   args: Record<string, unknown>,

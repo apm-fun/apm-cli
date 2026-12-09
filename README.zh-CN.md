@@ -114,6 +114,19 @@ npx -y @apm-fun/cli@0.1.0 task delete <task_id> --if-match "<etag>"
 
 - 遇到 `412 Precondition Failed` 时，重新 `task get`、对比差异并确认后再用新 ETag 提交。
 - `labels` 不受 ETag 版本保护，只有用户明确要求修改时才提交。
+
+### 批量更换任务的下单钱包
+
+`task swap-wallet` 把所有用到某个下单钱包的任务换成另一个钱包。不加 `--apply` 时只列出会改哪些任务，不做任何修改：
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
+npx -y @apm-fun/cli@0.1.0 task swap-wallet --from <old_address> --to <new_address> --apply
+```
+
+- 运行中的任务会先暂停、换钱包、再恢复，因为任务只有在暂停时才能改钱包。恢复后任务开始新一轮运行，跟买次数、连亏计数、创建者计数会重置。恢复失败的任务保持暂停，并在结果里列出。
+- 旧钱包里还没卖出的代币留在原钱包。已挂出的止盈、止损、移动止损对旧钱包继续有效，但跟卖会停止。预览里每个任务都有 `open_positions`，可以先卖出再换。
+- 每个任务单独给出结果；退出码 `1` 表示有任务失败，`2` 表示有任务结果未知。
 - `pause` / `delete` 附带 `--close-position` 会卖出任务持仓，必须单独确认。
 
 ## 安全说明

@@ -114,6 +114,19 @@ npx -y @apm-fun/cli@0.1.0 task delete <task_id> --if-match "<etag>"
 
 - On `412 Precondition Failed`, re-read with `task get`, inspect the diff, and confirm before retrying with the new ETag.
 - `labels` are not covered by ETag versioning — only submit `labels` when explicitly changing them.
+
+### Changing the execution wallet on many tasks
+
+`task swap-wallet` replaces one execution wallet with another on every task that uses it. Without `--apply` it only prints what would change:
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
+npx -y @apm-fun/cli@0.1.0 task swap-wallet --from <old_address> --to <new_address> --apply
+```
+
+- Running tasks are paused, changed, then resumed, because wallets can only be edited while a task is paused. Resuming starts a new run: follow counts, loss streaks and creator counts reset. A task that cannot be resumed is left paused and reported.
+- Tokens the old wallet still holds stay there. Take-profit, stop-loss and trailing-stop orders already placed keep working for the old wallet, but follow-sell stops for it. The preview shows `open_positions` per task so you can sell first.
+- Every task gets its own result; exit code `1` means some failed, `2` means an outcome is unknown.
 - Passing `--close-position` to `pause` or `delete` sells the task's holdings and must be confirmed separately.
 
 ## Security Notes

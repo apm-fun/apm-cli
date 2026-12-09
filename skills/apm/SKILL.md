@@ -28,7 +28,7 @@ Always run CLI commands as `npx -y @apm-fun/cli@0.1.0 ...` (never assume a globa
 
 - Auth: `npx -y @apm-fun/cli@0.1.0 login [--headless]` | `status` | `logout`
 - Generic: `npx -y @apm-fun/cli@0.1.0 ops [keyword]` | `schema <op>` | `call <op> --json <@file|-|inline>`
-- Tasks: `npx -y @apm-fun/cli@0.1.0 task example|validate|create|get|list|patch|pause|resume|delete|trades|orders|positions|performance`
+- Tasks: `npx -y @apm-fun/cli@0.1.0 task example|validate|create|get|list|patch|swap-wallet|pause|resume|delete|trades|orders|positions|performance`
 - Orders: `npx -y @apm-fun/cli@0.1.0 order buy|sell|cancel|status --chain <solana|bsc|robinhood>`
 
 ## Exceptions

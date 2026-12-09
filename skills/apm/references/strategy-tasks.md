@@ -44,6 +44,22 @@ npx -y @apm-fun/cli@0.1.0 task delete <task_id> --if-match "<etag>"
 - `labels` are not covered by ETag versioning. Only include `labels` when the user explicitly asks to change them, and show the full replacement first.
 - Adding `--close-position` to `pause` or `delete` sends `query: { close_position: "true" }` and sells the task's holdings — this **requires a separate confirmation** from the user.
 
+## Change the Execution Wallet on Many Tasks (`task swap-wallet`)
+
+Replaces execution wallet `--from` with `--to` on every task that uses it (all task kinds, including tasks created on the web or through the legacy copy-trade and sniper configs). `--to` must be one of the user's custodial wallets on the same chain; EVM wallets exist once per EVM chain.
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
+npx -y @apm-fun/cli@0.1.0 task swap-wallet --from <old_address> --to <new_address> --apply
+```
+
+1. Run it **without `--apply`** first. It changes nothing and lists each affected task with `running`, `open_positions`, `wallets_before` and `wallets_after`.
+2. Show that list to the user and get explicit confirmation. Point out:
+   - **Running tasks are paused, changed, then resumed.** Wallets can only be edited while a task is paused. Positions stay open during the pause. Resuming starts a new run, so follow counts, loss streaks and creator counts reset.
+   - **Tokens the old wallet still holds stay there.** Take-profit, stop-loss and trailing-stop orders already placed keep working for the old wallet. Follow-sell stops for it: when the copied wallet sells later, only the new wallet sells. For tasks with `open_positions > 0`, ask the user whether to sell those positions first.
+3. Rerun with `--apply`. Each task gets one result: `changed`, `changed_left_paused` (wallet changed but resume was rejected; the task stays paused), `failed` (`task_state` says whether it was left paused), `skipped`, or `unknown`.
+4. Exit code `1` means at least one task failed; `2` means at least one outcome is unknown. Check those tasks with `task get <task_id>` and resume paused ones with `task resume` after the user confirms.
+
 ## List and Inspect Results
 
 ```bash
