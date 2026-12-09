@@ -1,0 +1,23 @@
+{
+  "name": "apm-fun",
+  "version": "0.1.0",
+  "description": "APM Agent Skill for 24/7 on-chain strategy tasks, copy trading, sniping, and spot orders via @apm-fun/cli.",
+  "author": {
+    "name": "APM"
+  },
+  "homepage": "https://apm.fun",
+  "repository": "https://github.com/apm-fun/apm-cli",
+  "license": "MIT",
+  "keywords": [
+    "crypto",
+    "trading",
+    "copy-trading",
+    "sniping",
+    "solana",
+    "bsc",
+    "robinhood-chain",
+    "defi"
+  ],
+  "logo": ".claude-plugin/icon.png",
+  "skills": "./skills/"
+}

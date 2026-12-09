@@ -1,6 +1,13 @@
 ---
 name: apm
 description: Configure and manage 24/7 on-chain trading strategy tasks (wallet copy, snipe, X/Pump callouts) on solana, bsc, and robinhood, inspect task trades/orders/positions/performance, and place or cancel spot orders on APM via @apm-fun/cli. Use when automating on-chain trading, setting up copy trading or sniping, checking strategy performance, or trading tokens on APM.
+version: 0.1.0
+metadata:
+  openclaw:
+    requires:
+      bins:
+        - npx
+    homepage: https://github.com/apm-fun/apm-cli
 ---
 
 # APM
