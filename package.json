@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "apm-fun": "./dist/cli.js"
+    "apm-fun": "dist/cli.js"
   },
   "files": [
     "dist",
@@ -38,7 +38,7 @@
   "homepage": "https://apm.fun",
   "repository": {
     "type": "git",
-    "url": "https://github.com/apm-fun/apm-cli.git"
+    "url": "git+https://github.com/apm-fun/apm-cli.git"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2"
