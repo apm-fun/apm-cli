@@ -115,6 +115,26 @@ npx -y @apm-fun/cli@0.1.0 task delete <task_id> --if-match "<etag>"
 - On `412 Precondition Failed`, re-read with `task get`, inspect the diff, and confirm before retrying with the new ETag.
 - `labels` are not covered by ETag versioning — only submit `labels` when explicitly changing them.
 
+### Changing, pausing or resuming many tasks
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.1.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.1.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+```
+
+`--set` takes a dotted path inside the task spec, as `task get` shows it, and a value. Without `--apply` the command only prints what would change, with the value before and after for every task:
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
+npx -y @apm-fun/cli@0.1.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
+```
+
+- Running tasks are paused, changed, then resumed. Resuming starts a new run: follow counts, loss streaks and creator counts reset.
+- Values are checked with the server before any task is touched. Tasks that already have the values, or do not have that path, are listed as skipped.
+- `resume-many` starts automated real-money trading on every listed task. `pause-many` never closes positions.
+- Every task gets its own result; exit code `1` means some failed, `2` means an outcome is unknown.
+
 ### Changing the execution wallet on many tasks
 
 `task swap-wallet` replaces one execution wallet with another on every task that uses it. Without `--apply` it only prints what would change:

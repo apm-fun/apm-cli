@@ -180,11 +180,12 @@ describe("task swap-wallet", () => {
     expect(out.exitCode).toBe(1);
     expect(out.data).toMatchObject({
       results: [
-        { task_id: "r1", result: "changed_left_paused", task_state: "wallet changed, task left paused" },
-        { task_id: "r2", result: "failed", task_state: "paused, wallet not changed" },
+        { task_id: "r1", result: "changed_left_paused", task_state: "changed, left paused" },
+        { task_id: "r2", result: "failed", task_state: "paused, not changed" },
       ],
     });
-    expect(writes().filter((line) => line.startsWith("resumeStrategyTask"))).toHaveLength(1);
+    // r1 resumes after its change; r2 is resumed to undo the pause. Both are rejected here.
+    expect(writes().filter((line) => line.startsWith("resumeStrategyTask"))).toHaveLength(2);
   });
 
   it("waits and retries when rate limited instead of leaving a task half done", async () => {
@@ -194,14 +195,14 @@ describe("task swap-wallet", () => {
       ops: OPS, from: SOL_A, to: SOL_B, apply: true, sleep: async (ms) => { waits.push(ms); },
     });
     expect(out.data).toMatchObject({ changed: 1, failed: 0 });
-    expect(waits.filter((ms) => ms === 5000)).toHaveLength(3);
+    expect(waits).toEqual([5000, 10000, 15000]);
     expect(writes()).toHaveLength(3);
   });
 
   it("gives up on a task whose engine never finishes synchronizing, without changing it", async () => {
     const { invoker, writes } = makeInvoker([[task("stuck", "solana", [SOL_A], true)]], { syncingReads: 1000 });
     const out = await executeTaskSwapWallet(invoker, { ops: OPS, from: SOL_A, to: SOL_B, apply: true, sleep });
-    expect(out.data).toMatchObject({ results: [{ task_id: "stuck", result: "failed", task_state: "paused, wallet not changed" }] });
+    expect(out.data).toMatchObject({ results: [{ task_id: "stuck", result: "failed", task_state: "paused, not changed" }] });
     expect(writes()).toEqual(['pauseStrategyTask:stuck:"stuck-v1"']);
   });
 

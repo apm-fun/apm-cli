@@ -44,6 +44,27 @@ npx -y @apm-fun/cli@0.1.0 task delete <task_id> --if-match "<etag>"
 - `labels` are not covered by ETag versioning. Only include `labels` when the user explicitly asks to change them, and show the full replacement first.
 - Adding `--close-position` to `pause` or `delete` sends `query: { close_position: "true" }` and sells the task's holdings — this **requires a separate confirmation** from the user.
 
+## Change, Pause or Resume Many Tasks (`patch-many`, `pause-many`, `resume-many`)
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.1.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.1.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+```
+
+`--set` takes a dotted path inside the task spec (as `task get` shows it, array positions as numbers) and a value: JSON when it parses, text otherwise. Repeat `--set` to change several fields at once.
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
+npx -y @apm-fun/cli@0.1.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
+```
+
+1. Run **without `--apply`** first. Nothing changes. `tasks` shows `before` and `after` for every field of every affected task; `skipped` lists tasks that already have the values or do not have that path; `invalid` lists tasks the server would reject, with the reason.
+2. Show the list to the user and get explicit confirmation. For `patch-many`, running tasks are paused, changed, then resumed, and resuming starts a new run (follow counts, loss streaks and creator counts reset). For `resume-many`, say plainly that every listed task starts automated real-money trading.
+3. Rerun with `--apply`. Values are checked with the server before a task is touched, so a bad value never pauses anything. If a change is rejected after a running task was paused, the task is resumed unchanged.
+4. A path that exists in only some tasks changes only those tasks. `--set` cannot change `enabled`; use `pause-many` and `resume-many`. `pause-many` never closes positions.
+5. Exit code `1` means at least one task failed or was invalid; `2` means at least one outcome is unknown. `task_state` says what state a task was left in.
+
 ## Change the Execution Wallet on Many Tasks (`task swap-wallet`)
 
 Replaces execution wallet `--from` with `--to` on every task that uses it (all task kinds, including tasks created on the web or through the legacy copy-trade and sniper configs). `--to` must be one of the user's custodial wallets on the same chain; EVM wallets exist once per EVM chain.

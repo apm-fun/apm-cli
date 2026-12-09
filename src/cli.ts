@@ -21,6 +21,7 @@ import {
 } from "./execution.js";
 import { withFileLock } from "./lock.js";
 import { executeTaskSwapWallet } from "./swapWallet.js";
+import { executeTaskMany } from "./taskMany.js";
 import { createMcpClient } from "./mcp.js";
 import { loginWithOAuth, revokeTokenBestEffort } from "./oauth.js";
 
@@ -42,6 +43,9 @@ Usage:
   apm-fun task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
   apm-fun task patch <id> --if-match <etag> --json <@file|-|inline>
   apm-fun task swap-wallet --from <address> --to <address> [--chain <chain>] [--label <label>] [--apply]
+  apm-fun task patch-many --set <path>=<value> [--set ...] (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
+  apm-fun task pause-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
+  apm-fun task resume-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
   apm-fun task pause <id> --if-match <etag> [--close-position]
   apm-fun task resume <id> --if-match <etag>
   apm-fun task delete <id> --if-match <etag> [--close-position]
@@ -145,6 +149,18 @@ async function main(): Promise<void> {
         to: command.to,
         chain: command.chain,
         label: command.label,
+        apply: command.apply,
+      });
+      break;
+    case "task_many":
+      result = await executeTaskMany(invoker, {
+        ops: {
+          taskList: MCP_OPS.taskList, taskGet: MCP_OPS.taskGet, taskPatch: MCP_OPS.taskPatch,
+          taskPause: MCP_OPS.taskPause, taskResume: MCP_OPS.taskResume, taskValidate: MCP_OPS.taskValidate,
+        },
+        action: command.action,
+        select: command.select,
+        sets: command.sets,
         apply: command.apply,
       });
       break;

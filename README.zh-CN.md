@@ -115,6 +115,26 @@ npx -y @apm-fun/cli@0.1.0 task delete <task_id> --if-match "<etag>"
 - 遇到 `412 Precondition Failed` 时，重新 `task get`、对比差异并确认后再用新 ETag 提交。
 - `labels` 不受 ETag 版本保护，只有用户明确要求修改时才提交。
 
+### 批量修改、暂停、恢复任务
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.1.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.1.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+```
+
+`--set` 的左边是任务策略里的字段路径（和 `task get` 显示的一致，数组位置用数字），右边是新值。不加 `--apply` 时只列出每个任务会改什么、改之前和改之后的值：
+
+```bash
+npx -y @apm-fun/cli@0.1.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
+npx -y @apm-fun/cli@0.1.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
+```
+
+- 运行中的任务会先暂停、修改、再恢复。恢复后任务开始新一轮运行，跟买次数、连亏计数、创建者计数会重置。
+- 新值会先交给服务端校验，通过后才动任务。已经是这个值的任务、没有这个字段的任务会列在跳过清单里。
+- `resume-many` 会让列出的每个任务开始用真钱自动交易。`pause-many` 不会平仓。
+- 每个任务单独给出结果；退出码 `1` 表示有任务失败，`2` 表示有任务结果未知。
+
 ### 批量更换任务的下单钱包
 
 `task swap-wallet` 把所有用到某个下单钱包的任务换成另一个钱包。不加 `--apply` 时只列出会改哪些任务，不做任何修改：

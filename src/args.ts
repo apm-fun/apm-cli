@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { parseArgs } from "node:util";
+import { parseFieldSet, type FieldSet, type TaskSelection } from "./taskMany.js";
 
 export const MCP_OPS = {
   taskCreate: "createStrategyTask",
@@ -35,6 +36,7 @@ export type ParsedCliCommand =
   | { kind: "task_get"; operation: string; id: string }
   | { kind: "task_patch"; operation: string; id: string; ifMatch: string; patch: Record<string, unknown> }
   | { kind: "task_swap_wallet"; from: string; to: string; chain?: string; label?: string; apply: boolean }
+  | { kind: "task_many"; action: "patch" | "pause" | "resume"; select: TaskSelection; sets: FieldSet[]; apply: boolean }
   | { kind: "order_place"; operation: string; chain: string; side: "buy" | "sell"; requestId: string; body: Record<string, unknown> }
   | { kind: "order_cancel"; operation: string; chain: string; orderId: string };
 
@@ -50,6 +52,7 @@ const FLAG_OPTIONS = {
   "close-position": { type: "boolean" },
   full: { type: "boolean" },
   apply: { type: "boolean" },
+  all: { type: "boolean" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
   json: { type: "string" },
@@ -67,9 +70,11 @@ const FLAG_OPTIONS = {
   scope: { type: "string" },
   from: { type: "string" },
   to: { type: "string" },
+  ids: { type: "string" },
+  set: { type: "string", multiple: true },
 } as const;
 
-type FlagValues = Partial<Record<keyof typeof FLAG_OPTIONS, string | boolean>>;
+type FlagValues = Partial<Record<keyof typeof FLAG_OPTIONS, string | boolean | string[]>>;
 type QueryFlagKey = "chain" | "kind" | "label" | "limit" | "cursor" | "page" | "outcome" | "since";
 
 function allow(values: FlagValues, allowed: ReadonlyArray<keyof typeof FLAG_OPTIONS>): void {
@@ -187,6 +192,30 @@ function taskTransitionSpec(op: string, action: string, allowClosePosition: bool
   };
 }
 
+function taskManySpec(action: "patch" | "pause" | "resume"): SubcommandBuilder {
+  return async (_arg, values) => {
+    allow(values, action === "patch" ? ["set", "label", "chain", "ids", "all", "apply"] : ["label", "chain", "ids", "all", "apply"]);
+    const name = `task ${action}-many`;
+    const ids = typeof values.ids === "string" ? values.ids.split(",").map((id) => id.trim()).filter(Boolean) : undefined;
+    const select: TaskSelection = {
+      label: (values.label as string | undefined)?.trim() || undefined,
+      chain: (values.chain as string | undefined)?.trim() || undefined,
+      ids: ids?.length ? ids : undefined,
+      all: values.all === true,
+    };
+    const narrowed = select.label !== undefined || select.chain !== undefined || select.ids !== undefined;
+    if (!narrowed && !select.all) {
+      throw new Error(`${name} needs to know which tasks: pass --label, --chain or --ids, or --all for every task.`);
+    }
+    if (narrowed && select.all) throw new Error(`${name}: --all cannot be combined with --label, --chain or --ids.`);
+    const rawSets = Array.isArray(values.set) ? values.set : [];
+    if (action === "patch" && rawSets.length === 0) {
+      throw new Error(`${name} requires at least one --set <path>=<value>, e.g. --set exec.buy.fee.slippage_bps=1500`);
+    }
+    return { kind: "task_many", action, select, sets: rawSets.map(parseFieldSet), apply: values.apply === true };
+  };
+}
+
 function orderPlaceSpec(side: "buy" | "sell"): SubcommandBuilder {
   return async (_arg, values, deps) => {
     allow(values, ["chain", "json", "request-id"]);
@@ -263,6 +292,9 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
         apply: values.apply === true,
       };
     },
+    "patch-many": taskManySpec("patch"),
+    "pause-many": taskManySpec("pause"),
+    "resume-many": taskManySpec("resume"),
     pause: taskTransitionSpec(MCP_OPS.taskPause, "pause", true),
     resume: taskTransitionSpec(MCP_OPS.taskResume, "resume", false),
     delete: taskTransitionSpec(MCP_OPS.taskDelete, "delete", true),
