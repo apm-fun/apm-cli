@@ -41,7 +41,9 @@ const RUNNING_NOTE =
   "Running tasks must be paused to change wallets. With --apply each one is paused (positions stay open), changed, then resumed. Resuming starts a new run: follow counts, loss streaks and creator counts reset. A task that fails to resume is left paused.";
 
 const SYNC_POLLS = 30;
-const SYNC_INTERVAL_MS = 1000;
+const SYNC_INTERVAL_MS = 2000;
+const RATE_LIMIT_RETRIES = 5;
+const RATE_LIMIT_WAIT_MS = 5000;
 
 // EVM addresses differ only by checksum casing between the wallet list and stored specs; Solana is case-sensitive.
 function sameAddress(a: string, b: string): boolean {
@@ -58,23 +60,34 @@ class StepError extends Error {
   }
 }
 
+type Sleep = (ms: number) => Promise<void>;
+
+// A 429 means the request was not processed, so reads and writes alike are safe to send again.
 async function callOk(
   invoker: McpInvoker,
   operation: string,
   args: Record<string, unknown>,
+  sleep: Sleep,
 ): Promise<{ response: any; headers?: Record<string, string> }> {
-  const { result, missingScope } = await invokeTool(invoker, operation, args);
-  if (missingScope) throw new StepError(`missing permission for ${operation}`, missingScope.data, false);
-  const payload = extractRawPayload(result!);
-  const envelope = asEnvelope(payload);
-  if (!envelope || envelope.status >= 300 || result!.isError) {
-    throw new StepError(
-      `${operation} failed${envelope ? ` (HTTP ${envelope.status})` : ""}`,
-      envelope ? envelope.response : payload,
-      (envelope?.status ?? 0) >= 500,
-    );
+  for (let attempt = 0; ; attempt += 1) {
+    const { result, missingScope } = await invokeTool(invoker, operation, args);
+    if (missingScope) throw new StepError(`missing permission for ${operation}`, missingScope.data, false);
+    const payload = extractRawPayload(result!);
+    const envelope = asEnvelope(payload);
+    if (envelope?.status === 429 && attempt < RATE_LIMIT_RETRIES) {
+      const retryAfter = Number(envelope.headers?.["retry-after"]);
+      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : RATE_LIMIT_WAIT_MS);
+      continue;
+    }
+    if (!envelope || envelope.status >= 300 || result!.isError) {
+      throw new StepError(
+        `${operation} failed${envelope ? ` (HTTP ${envelope.status})` : ""}`,
+        envelope ? envelope.response : payload,
+        (envelope?.status ?? 0) >= 500,
+      );
+    }
+    return { response: envelope.response, headers: envelope.headers };
   }
-  return { response: envelope.response, headers: envelope.headers };
 }
 
 function swapped(wallets: WalletRef[], from: string, to: WalletRef): WalletRef[] {
@@ -86,22 +99,22 @@ function swapped(wallets: WalletRef[], from: string, to: WalletRef): WalletRef[]
   return out;
 }
 
-async function listAllTasks(invoker: McpInvoker, operation: string, label?: string): Promise<TaskRow[]> {
+async function listAllTasks(invoker: McpInvoker, operation: string, sleep: Sleep, label?: string): Promise<TaskRow[]> {
   const tasks: TaskRow[] = [];
   let cursor: string | undefined;
   do {
     const query: Record<string, unknown> = { limit: 100 };
     if (label) query.label = label;
     if (cursor) query.cursor = cursor;
-    const { response } = await callOk(invoker, operation, { query });
+    const { response } = await callOk(invoker, operation, { query }, sleep);
     tasks.push(...((response?.data ?? []) as TaskRow[]));
     cursor = typeof response?.meta?.next_cursor === "string" ? response.meta.next_cursor : undefined;
   } while (cursor);
   return tasks;
 }
 
-async function readTask(invoker: McpInvoker, operation: string, id: string): Promise<{ task: TaskRow; etag: string }> {
-  const { response, headers } = await callOk(invoker, operation, { path: { id } });
+async function readTask(invoker: McpInvoker, operation: string, id: string, sleep: Sleep): Promise<{ task: TaskRow; etag: string }> {
+  const { response, headers } = await callOk(invoker, operation, { path: { id } }, sleep);
   const task = (response?.data ?? response) as TaskRow;
   if (!headers?.etag) throw new StepError("task has no ETag", response, false);
   return { task, etag: headers.etag };
@@ -112,10 +125,10 @@ async function waitSynced(
   invoker: McpInvoker,
   operation: string,
   id: string,
-  sleep: (ms: number) => Promise<void>,
+  sleep: Sleep,
 ): Promise<{ task: TaskRow; etag: string }> {
   for (let attempt = 0; ; attempt += 1) {
-    const current = await readTask(invoker, operation, id);
+    const current = await readTask(invoker, operation, id, sleep);
     if ((current.task.engine?.sync_state ?? "synced") === "synced") return current;
     if (attempt >= SYNC_POLLS) throw new StepError("engine did not finish synchronizing in time", current.task.engine, false);
     await sleep(SYNC_INTERVAL_MS);
@@ -134,11 +147,12 @@ export async function executeTaskSwapWallet(
     return { exitCode: 1, data: { error: "SAME_WALLET", message: "--from and --to are the same wallet." } };
   }
 
+  const sleep = params.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let wallets: WalletRow[];
   let tasks: TaskRow[];
   try {
-    wallets = ((await callOk(invoker, params.ops.walletList, {})).response?.data ?? []) as WalletRow[];
-    tasks = await listAllTasks(invoker, params.ops.taskList, params.label);
+    wallets = ((await callOk(invoker, params.ops.walletList, {}, sleep)).response?.data ?? []) as WalletRow[];
+    tasks = await listAllTasks(invoker, params.ops.taskList, sleep, params.label);
   } catch (err) {
     if (err instanceof StepError) return { exitCode: 1, data: { error: err.message, detail: err.detail } };
     throw err;
@@ -184,7 +198,7 @@ export async function executeTaskSwapWallet(
     const previews: Array<Record<string, unknown>> = [];
     try {
       for (const entry of plan) {
-        const { response } = await callOk(invoker, params.ops.taskPositions, { path: { id: entry.task.task_id } });
+        const { response } = await callOk(invoker, params.ops.taskPositions, { path: { id: entry.task.task_id } }, sleep);
         const positions = response?.data?.positions;
         previews.push({ ...describe(entry), open_positions: Array.isArray(positions) ? positions.length : null });
       }
@@ -208,7 +222,6 @@ export async function executeTaskSwapWallet(
     };
   }
 
-  const sleep = params.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const results: Array<Record<string, unknown>> = [];
   let failed = 0;
   let unknown = 0;
@@ -219,7 +232,7 @@ export async function executeTaskSwapWallet(
     let stage: "untouched" | "paused" | "changed" = "untouched";
     let sent = false;
     try {
-      let current = await readTask(invoker, params.ops.taskGet, id);
+      let current = await readTask(invoker, params.ops.taskGet, id, sleep);
       const before = current.task.spec?.wallets ?? [];
       if (!before.some((wallet) => sameAddress(wallet.address, params.from))) {
         results.push({ ...base, result: "skipped", reason: "task no longer uses the --from wallet" });
@@ -228,7 +241,7 @@ export async function executeTaskSwapWallet(
       const wasRunning = current.task.spec?.enabled === true;
       if (wasRunning) {
         sent = true;
-        await callOk(invoker, params.ops.taskPause, { path: { id }, headers: { "If-Match": current.etag } });
+        await callOk(invoker, params.ops.taskPause, { path: { id }, headers: { "If-Match": current.etag } }, sleep);
         stage = "paused";
         sent = false;
       }
@@ -239,13 +252,13 @@ export async function executeTaskSwapWallet(
         path: { id },
         headers: { "If-Match": current.etag },
         body: { wallets: swapped(before, params.from, target) },
-      });
+      }, sleep);
       stage = "changed";
       sent = false;
       if (wasRunning) {
         current = await waitSynced(invoker, params.ops.taskGet, id, sleep);
         sent = true;
-        await callOk(invoker, params.ops.taskResume, { path: { id }, headers: { "If-Match": current.etag } });
+        await callOk(invoker, params.ops.taskResume, { path: { id }, headers: { "If-Match": current.etag } }, sleep);
       }
       results.push({ ...base, result: "changed", ...(wasRunning ? { resumed: true } : {}) });
     } catch (err) {

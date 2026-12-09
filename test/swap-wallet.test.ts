@@ -42,6 +42,8 @@ interface Options {
   onResume?: (id: string) => unknown;
   current?: Record<string, string[]>;
   positions?: Record<string, number>;
+  /** Number of task reads answered 429 before reads succeed. */
+  rateLimitedReads?: number;
   /** Number of reads that report "syncing" after each write. */
   syncingReads?: number;
 }
@@ -69,6 +71,10 @@ function makeInvoker(pages: unknown[][], options: Options = {}) {
       return envelope(200, { data: { positions: Array.from({ length: options.positions?.[id] ?? 0 }, () => ({})) } });
     }
     if (name === OPS.taskGet) {
+      if ((options.rateLimitedReads ?? 0) > 0) {
+        options.rateLimitedReads! -= 1;
+        return envelope(429, { error: { code: "rate_limited" } });
+      }
       const found = tasks.find((item) => item.task_id === id)!;
       const wallets = options.current?.[id]?.map(ref) ?? found.spec.wallets;
       const left = syncing.get(id) ?? 0;
@@ -179,6 +185,17 @@ describe("task swap-wallet", () => {
       ],
     });
     expect(writes().filter((line) => line.startsWith("resumeStrategyTask"))).toHaveLength(1);
+  });
+
+  it("waits and retries when rate limited instead of leaving a task half done", async () => {
+    const { invoker, writes } = makeInvoker([[task("live", "solana", [SOL_A], true)]], { rateLimitedReads: 3 });
+    const waits: number[] = [];
+    const out = await executeTaskSwapWallet(invoker, {
+      ops: OPS, from: SOL_A, to: SOL_B, apply: true, sleep: async (ms) => { waits.push(ms); },
+    });
+    expect(out.data).toMatchObject({ changed: 1, failed: 0 });
+    expect(waits.filter((ms) => ms === 5000)).toHaveLength(3);
+    expect(writes()).toHaveLength(3);
   });
 
   it("gives up on a task whose engine never finishes synchronizing, without changing it", async () => {

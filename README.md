@@ -127,6 +127,7 @@ npx -y @apm-fun/cli@0.1.0 task swap-wallet --from <old_address> --to <new_addres
 - Running tasks are paused, changed, then resumed, because wallets can only be edited while a task is paused. Resuming starts a new run: follow counts, loss streaks and creator counts reset. A task that cannot be resumed is left paused and reported.
 - Tokens the old wallet still holds stay there. Take-profit, stop-loss and trailing-stop orders already placed keep working for the old wallet, but follow-sell stops for it. The preview shows `open_positions` per task so you can sell first.
 - Every task gets its own result; exit code `1` means some failed, `2` means an outcome is unknown.
+- To undo a swap, run it the other way round with `--label` or `--chain` to limit the scope. Reversing `--from` and `--to` without a filter also moves tasks that used the new wallet before the swap.
 - Passing `--close-position` to `pause` or `delete` sells the task's holdings and must be confirmed separately.
 
 ## Security Notes
