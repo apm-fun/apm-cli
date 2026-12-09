@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.apm-fun/apm",
+  "title": "APM",
+  "description": "24/7 on-chain copy trading, sniping and spot orders on Solana, BSC and Robinhood Chain.",
+  "version": "0.1.0",
+  "websiteUrl": "https://apm.fun",
+  "repository": {
+    "url": "https://github.com/apm-fun/apm-cli",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.apm.fun/mcp"
+    }
+  ]
+}
