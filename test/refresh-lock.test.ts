@@ -9,7 +9,7 @@ import {
   type StoredCredentials,
 } from "../src/credentials.js";
 import { tryStealStaleLock, withFileLock } from "../src/lock.js";
-import { refreshAccessTokenLocked, type FetchLike } from "../src/oauth.js";
+import { failedBeforeSend, refreshAccessTokenLocked, type FetchLike } from "../src/oauth.js";
 
 const tempDirs: string[] = [];
 
@@ -222,5 +222,18 @@ describe("concurrent token refresh and owner-token file locking", () => {
     expect(await fs.readFile(lockFile, "utf8")).toBe(brandNewOwner);
     const remaining = await fs.readdir(dir);
     expect(remaining.filter((f) => f.includes(".stale."))).toEqual([]);
+  });
+});
+
+describe("connection failures before a request is sent", () => {
+  const wrap = (cause: unknown) => new TypeError("fetch failed", { cause });
+  it("treats pre-handshake resets and DNS/connect failures as not sent", () => {
+    const reset = Object.assign(new Error("Client network socket disconnected before secure TLS connection was established"), { code: "ECONNRESET" });
+    expect(failedBeforeSend(wrap(reset))).toBe(true);
+    expect(failedBeforeSend(wrap(Object.assign(new Error("getaddrinfo"), { code: "ENOTFOUND" })))).toBe(true);
+  });
+  it("does not treat a reset after the handshake, or a timeout, as not sent", () => {
+    expect(failedBeforeSend(wrap(Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" })))).toBe(false);
+    expect(failedBeforeSend(new DOMException("The operation was aborted due to timeout", "TimeoutError"))).toBe(false);
   });
 });

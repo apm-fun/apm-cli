@@ -40,12 +40,34 @@ export interface OAuthMetadata {
   revocation_endpoint?: string;
 }
 
+const CONNECT_RETRIES = 2;
+const CONNECT_ERROR_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"]);
+
+/**
+ * True only when the connection failed before the request could be sent, so sending it again cannot
+ * spend a single-use refresh token twice. A reset after the TLS handshake is not retried.
+ */
+export function failedBeforeSend(err: unknown): boolean {
+  for (let cause: any = err, depth = 0; cause && depth < 5; cause = cause.cause, depth += 1) {
+    if (CONNECT_ERROR_CODES.has(cause.code)) return true;
+    if (cause.code === "ECONNRESET" && /before secure TLS connection was established/.test(String(cause.message))) return true;
+  }
+  return false;
+}
+
 function withTimeoutFetch(fetchImpl: FetchLike, timeoutMs = OAUTH_FETCH_TIMEOUT_MS): FetchLike {
-  return (input, init) =>
-    fetchImpl(input, {
-      ...init,
-      signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
-    });
+  return async (input, init) => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await fetchImpl(input, {
+          ...init,
+          signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
+        });
+      } catch (err) {
+        if (attempt >= CONNECT_RETRIES || !failedBeforeSend(err)) throw err;
+      }
+    }
+  };
 }
 
 export async function discoverOAuthMetadata(
