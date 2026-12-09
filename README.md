@@ -26,6 +26,10 @@ npm i -g @apm-fun/cli
 
 This repository ships `.claude-plugin/marketplace.json` and `.claude-plugin/plugin.json` bundling the `apm` Skill.
 
+```text
+/plugin install apm --marketplace apm-fun/apm-cli
+```
+
 ## Login
 
 Authenticate once using OAuth 2.0 discovery (`WWW-Authenticate: Bearer resource_metadata=...`), Dynamic Client Registration, PKCE (S256), and a `127.0.0.1` loopback callback:

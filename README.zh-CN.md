@@ -26,6 +26,10 @@ npm i -g @apm-fun/cli
 
 本仓库提供 `.claude-plugin/marketplace.json` 与 `.claude-plugin/plugin.json`，打包 `apm` Skill。
 
+```text
+/plugin install apm --marketplace apm-fun/apm-cli
+```
+
 ## 登录
 
 通过 OAuth 2.0 发现（优先跟随 `WWW-Authenticate: Bearer resource_metadata=...`）、动态客户端注册、PKCE（S256）与 `127.0.0.1` 本地回调完成登录：
