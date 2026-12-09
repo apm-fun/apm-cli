@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
-  "name": "apm",
+  "name": "apm-fun",
   "version": "0.1.0",
   "description": "APM Agent Skill for 24/7 on-chain strategy tasks, copy trading, sniping, and spot orders via @apm-fun/cli.",
   "author": {

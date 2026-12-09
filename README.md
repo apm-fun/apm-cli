@@ -4,7 +4,7 @@
 
 **APM** ([apm.fun](https://apm.fun)) is an on-chain trading automation platform where strategy tasks (`wallet_copy`, `snipe`, `x_callout`, `pump_callout`, and standalone auto-sell) run 24/7 on APM servers across `solana`, `bsc`, and `robinhood`, alongside manual spot order execution.
 
-`@apm-fun/cli` (`apm-fun`) is a thin MCP client for `https://api.apm.fun/mcp` paired with an Agent Skill (`skills/apm`) and Claude Code plugin manifest (`.claude-plugin`). Tool schemas and examples are fetched on demand from the server so AI agents keep context compact.
+`@apm-fun/cli` (`apm-fun`) is a thin MCP client for `https://api.apm.fun/mcp` paired with an Agent Skill (`plugin/skills/apm`) and Claude Code plugin manifest (`plugin/`). Tool schemas and examples are fetched on demand from the server so AI agents keep context compact.
 
 ## Install
 
@@ -24,10 +24,10 @@ npm i -g @apm-fun/cli
 
 ### Claude Code Plugin Marketplace
 
-This repository ships `.claude-plugin/marketplace.json` and `.claude-plugin/plugin.json` bundling the `apm` Skill.
+This repository ships `.claude-plugin/marketplace.json` and `plugin/.claude-plugin/plugin.json` bundling the `apm` Skill.
 
 ```text
-/plugin install apm --marketplace apm-fun/apm-cli
+/plugin install apm-fun --marketplace apm-fun/apm-cli
 ```
 
 ## Login

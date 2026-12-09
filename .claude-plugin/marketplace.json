@@ -8,14 +8,14 @@
   },
   "plugins": [
     {
-      "name": "apm",
+      "name": "apm-fun",
       "description": "APM Agent Skill for configuring 24/7 on-chain strategy tasks, inspecting results, and placing spot orders via @apm-fun/cli.",
       "version": "0.1.0",
       "author": {
         "name": "APM",
         "url": "https://apm.fun"
       },
-      "source": "./"
+      "source": "./plugin"
     }
   ]
 }

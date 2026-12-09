@@ -4,7 +4,7 @@
 
 **APM**（[apm.fun](https://apm.fun)）是链上交易自动化平台：策略任务（`wallet_copy`、`snipe`、`x_callout`、`pump_callout` 以及独立自动卖出）在 APM 服务端 7×24 运行，支持 `solana`、`bsc`、`robinhood` 三条链，同时支持手动现货下单与撤单。
 
-`@apm-fun/cli`（命令名 `apm-fun`）是连接 `https://api.apm.fun/mcp` 的薄 MCP 客户端，附带 Agent Skill（`skills/apm`）与 Claude Code 插件清单（`.claude-plugin`）。工具列表本地缓存、参数定义按需单条拉取，大幅节省 AI 上下文。
+`@apm-fun/cli`（命令名 `apm-fun`）是连接 `https://api.apm.fun/mcp` 的薄 MCP 客户端，附带 Agent Skill（`plugin/skills/apm`）与 Claude Code 插件清单（`plugin/`）。工具列表本地缓存、参数定义按需单条拉取，大幅节省 AI 上下文。
 
 ## 安装
 
@@ -24,10 +24,10 @@ npm i -g @apm-fun/cli
 
 ### Claude Code 插件市场
 
-本仓库提供 `.claude-plugin/marketplace.json` 与 `.claude-plugin/plugin.json`，打包 `apm` Skill。
+本仓库提供 `.claude-plugin/marketplace.json` 与 `plugin/.claude-plugin/plugin.json`，打包 `apm` Skill。
 
 ```text
-/plugin install apm --marketplace apm-fun/apm-cli
+/plugin install apm-fun --marketplace apm-fun/apm-cli
 ```
 
 ## 登录
