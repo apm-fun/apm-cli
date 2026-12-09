@@ -10,5 +10,20 @@
   "homepage": "https://apm.fun",
   "repository": "https://github.com/apm-fun/apm-cli",
   "license": "MIT",
-  "skills": "./skills/"
+  "skills": "./skills/",
+  "displayName": "APM",
+  "keywords": [
+    "crypto",
+    "trading",
+    "copy-trading",
+    "sniping",
+    "solana",
+    "bsc",
+    "robinhood-chain",
+    "defi"
+  ],
+  "documentationUrl": "https://apm.fun/docs/openapi/cli-and-skills",
+  "privacyPolicyUrl": "https://apm.fun/privacy",
+  "termsOfServiceUrl": "https://apm.fun/terms",
+  "supportUrl": "https://github.com/apm-fun/apm-cli/issues"
 }
