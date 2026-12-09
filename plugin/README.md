@@ -15,3 +15,7 @@ The Skill drives the `@apm-fun/cli` npm package, which signs in to your APM acco
 Ask Claude things like "show my APM copy-trading tasks", "how did my sniper task perform this week", or "pause every task labelled test". Trading actions ask for confirmation and need the trading scopes you grant at login.
 
 Documentation: https://apm.fun/docs/openapi/cli-and-skills
+
+## Data
+
+The Skill sends requests only to APM's own API at `https://api.apm.fun` (through `@apm-fun/cli`), using the account you sign in with. It reads your APM wallets, strategy tasks, orders, positions and performance, and writes the task settings and orders you ask for. APM keeps tasks and order history in your account until you delete them. OAuth tokens are stored on your machine and removed by `apm-fun logout`. Privacy policy: https://apm.fun/privacy
