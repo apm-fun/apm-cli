@@ -3,7 +3,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseCliArgs, type ParsedCliCommand } from "../src/args.js";
+import { MCP_OPS, parseCliArgs, type ParsedCliCommand } from "../src/args.js";
 import {
   executeCall,
   executeOrderCancel,
@@ -12,6 +12,8 @@ import {
   executeTaskGet,
   executeTaskPatch,
 } from "../src/execution.js";
+import { executePerformanceMany } from "../src/performanceMany.js";
+import { executeTaskMany } from "../src/taskMany.js";
 import type { McpInvoker } from "../src/mcp.js";
 
 interface JsonSchema {
@@ -20,6 +22,10 @@ interface JsonSchema {
   required?: string[];
   additionalProperties?: boolean;
   enum?: unknown[];
+  items?: JsonSchema;
+  minItems?: number;
+  maxItems?: number;
+  pattern?: string;
   minLength?: number;
   maxLength?: number;
   minimum?: number;
@@ -72,8 +78,18 @@ function validateAgainstSchema(value: unknown, schema: JsonSchema, loc = "$"): s
     return errors;
   }
 
+  if (schema.type === "array") {
+    if (!Array.isArray(value)) return [`${loc}: expected array`];
+    if (value.length < (schema.minItems ?? 0) || value.length > (schema.maxItems ?? Infinity)) {
+      errors.push(`${loc}: invalid array length ${value.length}`);
+    }
+    if (schema.items) value.forEach((item, i) => errors.push(...validateAgainstSchema(item, schema.items!, `${loc}[${i}]`)));
+    return errors;
+  }
+
   if (schema.type === "string") {
     if (typeof value !== "string") return [`${loc}: expected string, got ${typeof value}`];
+    if (schema.pattern && !new RegExp(schema.pattern).test(value)) errors.push(`${loc}: invalid format`);
     if (schema.minLength !== undefined && value.length < schema.minLength) {
       errors.push(`${loc}: length ${value.length} < minLength ${schema.minLength}`);
     }
@@ -114,7 +130,19 @@ async function recordRealExecution(
   const invoker: McpInvoker = {
     listTools: async () => [],
     callTool: async (name, args) => {
+      if (cmd.kind === "task_many" && name === MCP_OPS.taskList) {
+        const data = [{ task_id: "task-1", version: 7, chain: "bsc", spec: { enabled: true } }];
+        return { structuredContent: { status: 200, response: { data } } };
+      }
       recorded.push({ operation: name, args });
+      if (name === MCP_OPS.taskBatchPause) {
+        const data = { results: [{ id: "task-1", status_code: 200, version: 8, sync_state: "syncing" }] };
+        return { structuredContent: { status: 200, response: { data } } };
+      }
+      if (name === MCP_OPS.taskPerformanceMany) {
+        const data = { fields: "core", columns: [], rows: [], summary: {}, analytics_available: {}, fees_available: {} };
+        return { structuredContent: { status: 200, response: { data } } };
+      }
       return {
         content: [
           {
@@ -133,6 +161,12 @@ async function recordRealExecution(
   switch (cmd.kind) {
     case "call":
       await executeCall(invoker, cmd.operation, cmd.args);
+      break;
+    case "task_many":
+      expect((await executeTaskMany(invoker, { ...cmd, ops: MCP_OPS })).exitCode).toBe(0);
+      break;
+    case "task_performance_many":
+      expect((await executePerformanceMany(invoker, cmd)).exitCode).toBe(0);
       break;
     case "task_create":
       await executeTaskCreate(invoker, {
@@ -297,6 +331,26 @@ describe("alias contract against test/fixtures/server-tool-shapes.json (via real
       label: "task performance",
       argv: ["task", "performance", "task-1"],
       expectedOp: "getStrategyTaskPerformance",
+    },
+    {
+      label: "task performance-many",
+      argv: ["task", "performance-many", "--ids", "a,b", "--window", "30d", "--chain", "bsc", "--sort", "avg_buy_tip_desc"],
+      expectedOp: "queryStrategyTaskPerformance",
+    },
+    {
+      label: "task pause-many",
+      argv: ["task", "pause-many", "--all", "--apply"],
+      expectedOp: "batchPauseStrategyTasks",
+    },
+    {
+      label: "task versions",
+      argv: ["task", "versions", "task-1"],
+      expectedOp: "listStrategyTaskVersions",
+    },
+    {
+      label: "task version",
+      argv: ["task", "version", "task-1", "a".repeat(64)],
+      expectedOp: "getStrategyTaskVersion",
     },
     {
       label: "order buy",

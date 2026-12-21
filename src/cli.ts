@@ -21,6 +21,7 @@ import {
 } from "./execution.js";
 import { withFileLock } from "./lock.js";
 import { executeTaskSwapWallet } from "./swapWallet.js";
+import { executePerformanceMany } from "./performanceMany.js";
 import { executeTaskMany } from "./taskMany.js";
 import { createMcpClient } from "./mcp.js";
 import { loginWithOAuth, revokeTokenBestEffort } from "./oauth.js";
@@ -53,6 +54,10 @@ Usage:
   apm-fun task orders <id> [--limit <n>] [--cursor <c>]
   apm-fun task positions <id>
   apm-fun task performance <id>
+  apm-fun task performance-many (--ids <id,id> | --label <label> | --group <id> | --all) [--chain <chain>] [--window <1d|7d|30d>] [--sort <sort>] [--limit <n>]
+    --sort: pnl_abs_desc (default), pnl_desc, pnl_asc, window_realized_desc, window_realized_asc, avg_buy_tip_desc
+  apm-fun task versions <id>
+  apm-fun task version <id> <spec_hash>
 
   apm-fun order buy --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
   apm-fun order sell --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
@@ -152,12 +157,12 @@ async function main(): Promise<void> {
         apply: command.apply,
       });
       break;
+    case "task_performance_many":
+      result = await executePerformanceMany(invoker, command);
+      break;
     case "task_many":
       result = await executeTaskMany(invoker, {
-        ops: {
-          taskList: MCP_OPS.taskList, taskGet: MCP_OPS.taskGet, taskPatch: MCP_OPS.taskPatch,
-          taskPause: MCP_OPS.taskPause, taskResume: MCP_OPS.taskResume, taskValidate: MCP_OPS.taskValidate,
-        },
+        ops: MCP_OPS,
         action: command.action,
         select: command.select,
         sets: command.sets,

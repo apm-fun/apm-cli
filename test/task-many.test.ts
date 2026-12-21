@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MCP_OPS, parseCliArgs } from "../src/args.js";
+import { executeCall } from "../src/execution.js";
 import type { McpInvoker } from "../src/mcp.js";
 import { executeTaskMany, parseFieldSet, type TaskManyParams } from "../src/taskMany.js";
 
@@ -8,6 +9,7 @@ const OPS = {
   taskGet: MCP_OPS.taskGet,
   taskPatch: MCP_OPS.taskPatch,
   taskPause: MCP_OPS.taskPause,
+  taskBatchPause: MCP_OPS.taskBatchPause,
   taskResume: MCP_OPS.taskResume,
   taskValidate: MCP_OPS.taskValidate,
 };
@@ -46,7 +48,7 @@ function makeInvoker(seeds: Seed[], options: { onPatch?: (id: string, body: any)
   const version = new Map(seeds.map((seed) => [seed.id, 1]));
   const row = (id: string) => {
     const current = specs.get(id)!;
-    return { task_id: id, name: id, chain: current.chain, status: current.enabled ? "active" : "paused", spec: current, engine: { sync_state: "synced" } };
+    return { task_id: id, version: version.get(id), name: id, chain: current.chain, status: current.enabled ? "active" : "paused", spec: current, engine: { sync_state: "synced" } };
   };
   const bump = (id: string) => version.set(id, version.get(id)! + 1);
   const callTool = vi.fn(async (name: string, args: Record<string, any>) => {
@@ -54,6 +56,10 @@ function makeInvoker(seeds: Seed[], options: { onPatch?: (id: string, body: any)
     if (name === OPS.taskValidate) {
       const issues = options.invalid?.(args.body.spec) ?? null;
       return envelope(200, { data: { valid: !issues, issues: issues ?? [] } });
+    }
+    if (name === OPS.taskBatchPause) {
+      const results = args.body.items.map(({ id }: { id: string }) => ({ id, status_code: 200, version: 2, sync_state: "syncing" }));
+      return envelope(200, { data: { results } });
     }
     const id = args.path.id as string;
     if (name === OPS.taskGet) return envelope(200, { data: row(id) }, { etag: `"${id}-v${version.get(id)}"` });
@@ -185,11 +191,12 @@ describe("task pause-many and resume-many", () => {
     const first = makeInvoker(seeds);
     const preview = await run(first.invoker, { action: "pause" });
     expect(preview.data).toMatchObject({ tasks: [{ task_id: "live" }], skipped: [{ task_id: "idle", reason: "already paused" }] });
-    expect(first.writes()).toEqual([]);
+    expect(first.callTool.mock.calls.map(([name]) => name)).toEqual([OPS.taskList]);
 
     const paused = makeInvoker(seeds);
     expect((await run(paused.invoker, { action: "pause", apply: true })).data).toMatchObject({ changed: 1 });
-    expect(paused.writes()).toEqual(["pauseStrategyTask:live"]);
+    expect(paused.callTool.mock.calls.map(([name]) => name)).toEqual([OPS.taskList, OPS.taskBatchPause]);
+    expect(paused.callTool.mock.calls[1]![1]).toEqual({ body: { items: [{ id: "live", if_match: '"1"' }] } });
 
     const resumed = makeInvoker(seeds);
     const out = await run(resumed.invoker, { action: "resume", apply: true });
@@ -221,5 +228,151 @@ describe("rate limiting during a batch", () => {
     expect(out.data).toMatchObject({ changed: 1, failed: 0, results: [{ task_id: "live", result: "changed", resumed: true }] });
     expect(waits).toEqual([5000, 10000]);
     expect(specs.get("live")!.enabled).toBe(true);
+  });
+});
+
+describe("batch task transitions", () => {
+  const ok = (data: unknown, next_cursor?: string) => ({ structuredContent: { status: 200, response: { data, meta: { next_cursor } } } });
+  const rows = (count: number) => Array.from({ length: count }, (_, i) =>
+    ({ task_id: String(i), chain: "solana", version: i + 7, spec: { enabled: true } }));
+  const apply = (callTool: McpInvoker["callTool"]) =>
+    run({ listTools: vi.fn(), callTool }, { action: "pause", apply: true });
+
+  it.each([1, 100, 101])("pauses %i running tasks with each listed version as a quoted ETag", async count => {
+    const data = rows(count);
+    const writes: unknown[] = [];
+    const result = await apply(async (name, args: any) => {
+      if (name === OPS.taskList) {
+        if (args.query.cursor) return ok(data.slice(100));
+        return ok(data.slice(0, 100), count > 100 ? "next" : undefined);
+      }
+      writes.push([name, args]);
+      return ok({ results: args.body.items.map(({ id }: { id: string }) => ({ id, status_code: 200, sync_state: "syncing" })) });
+    });
+    const items = data.map(task => ({ id: task.task_id, if_match: `"${task.version}"` }));
+    expect(writes).toEqual([items.slice(0, 100), items.slice(100)].filter(batch => batch.length)
+      .map(batch => ["batchPauseStrategyTasks", { body: { items: batch } }]));
+    expect(result).toMatchObject({ exitCode: 0, data: { changed: count, unknown: 0, failed: 0 } });
+  });
+
+  const success = { id: "0", status_code: 200, version: 8, sync_state: "synced" };
+  const conflict = { id: "1", status_code: 412, code: "version_conflict" };
+  const unknown = { id: "2", status_code: 500, code: "unknown" };
+  const cases = [
+    { results: [success], exit: 0 },
+    { results: [success, conflict], exit: 1 },
+    { results: [success, { id: "1", status_code: 409, code: "invalid_state" }], exit: 1 },
+    { results: [success, conflict, unknown], exit: 2 },
+  ];
+  for (const { results, exit } of cases) {
+    it(`judges ${results.map(r => r.status_code)} per item for pause-many and both raw calls`, async () => {
+      const response = ok({ results });
+      const out = await apply(async name => name === OPS.taskList ? ok(rows(results.length)) : response);
+      expect(out.exitCode).toBe(exit);
+      expect(out.data).toMatchObject({
+        changed: 1, failed: exit ? 1 : 0, unknown: exit === 2 ? 1 : 0,
+        results: results.map(item => ({ ...item, task_id: item.id,
+          result: item.status_code === 200 ? "changed" : item.status_code === 500 ? "unknown" : "failed" })),
+      });
+      expect(JSON.stringify(out.data)).not.toMatch(/resume/i);
+      for (const op of ["batchPauseStrategyTasks", "batchResumeStrategyTasks"]) {
+        const args = { body: { items: results.map(({ id }) => ({ id, if_match: '"7"' })) } };
+        const raw = await executeCall({ listTools: vi.fn(), callTool: async () => response }, op, args);
+        expect(raw).toEqual({ exitCode: exit, data: response.structuredContent });
+      }
+    });
+  }
+
+  it("reports an older gateway without falling back to single writes", async () => {
+    const calls: string[] = [];
+    const out = await apply(async name => {
+      calls.push(name);
+      if (name === OPS.taskList) return ok(rows(1));
+      throw new Error("Unknown tool batchPauseStrategyTasks");
+    });
+    expect(calls).toEqual([OPS.taskList, OPS.taskBatchPause]);
+    expect(out).toMatchObject({ exitCode: 1, data: {
+      results: [{ task_id: "0", result: "failed", detail: { error: "MISSING_PERMISSION", operation: OPS.taskBatchPause } }],
+    } });
+  });
+
+  it("keeps committed results and marks unanswered items unknown without replaying them", async () => {
+    const out = await apply(async name => {
+      if (name === OPS.taskList) return ok(rows(2));
+      return ok({ results: [success] });
+    });
+    expect(out).toMatchObject({ exitCode: 2, data: { changed: 1, unknown: 1 } });
+    const lost = await apply(async name => {
+      if (name === OPS.taskList) return ok(rows(2));
+      throw new Error("connection reset");
+    });
+    expect(lost).toMatchObject({ exitCode: 2, data: { unknown: 2 } });
+  });
+});
+
+describe("generic call per-item exit codes", () => {
+  const items = [{ id: "a", if_match: '"7"' }, { id: "b", if_match: '"8"' }];
+  const calls = [
+    { op: "batchPauseCopyTradeConfigs", args: { body: { items } } },
+    { op: "batchResumeCopyTradeConfigs", args: { body: { items } } },
+    { op: "batchPauseSniperConfigs", args: { body: { items } } },
+    { op: "batchResumeSniperConfigs", args: { body: { items } } },
+    { op: "setStrategyTaskBuyPause", args: { path: { id: "b" }, body: { paused: true } } },
+    { op: "setStrategyTasksBuyPause", args: { body: { task_ids: ["a", "b"], paused: true } } },
+    { op: "setStrategyTasksBuyPause", args: { body: { label: "alpha", paused: false } } },
+  ];
+  for (const { op, args } of calls) {
+    it(`judges ${op} with ${Object.keys(args.body).join(", ")} and preserves the payload`, async () => {
+      for (const [item, exitCode] of [
+        [{ status_code: 202 }, 0],
+        [{ status_code: 409, code: "invalid_state" }, 1],
+        [{ status_code: 500 }, 2],
+        [{ status_code: 409, code: "unknown" }, 2],
+      ] as const) {
+        const results = [...("path" in args ? [] : [{ id: "a", status_code: 200 }]), { id: "b", ...item }];
+        const payload = { status: 200, response: { data: { results } } };
+        const invoker = { listTools: vi.fn(), callTool: async () => ({ structuredContent: payload }) };
+        const out = await executeCall(invoker, op, args);
+        expect(out.exitCode).toBe(exitCode);
+        expect(out.data).toBe(payload);
+      }
+    });
+  }
+
+  it("uses the response shape for new operations and prioritizes unknown over failure", async () => {
+    const response = { data: { results: [{ status_code: 400 }, { status_code: 503 }] } };
+    const invoker = { listTools: vi.fn(), callTool: async () => envelope(200, response) };
+    expect(await executeCall(invoker, "newOperation", {})).toMatchObject({ exitCode: 2, data: { response } });
+  });
+
+  it("leaves empty, unrelated and mixed results unchanged", async () => {
+    for (const results of [null, [], { status_code: 500 }, [{ status: "failed" }], [{ status_code: "409" }],
+      [{ status_code: 500 }, null], [{ status_code: 409 }, { key: "search" }]]) {
+      const payload = { status: 200, response: { data: { results } } };
+      const invoker = { listTools: vi.fn(), callTool: async () => ({ structuredContent: payload }) };
+      expect(await executeCall(invoker, "search", {})).toEqual({ exitCode: 0, data: payload });
+    }
+  });
+
+  it("only interprets items on HTTP 200 without a tool error", async () => {
+    const response = { data: { results: [{ status_code: 500 }] } };
+    for (const [status, isError, exitCode] of [[200, true, 1], [202, false, 0]] as const) {
+      const payload = { status, response };
+      const invoker = { listTools: vi.fn(), callTool: async () => ({ structuredContent: payload, isError }) };
+      expect(await executeCall(invoker, "newOperation", {})).toEqual({ exitCode, data: payload });
+    }
+  });
+
+  it.each(["batchPauseStrategyTasks", "batchResumeStrategyTasks"])("keeps stricter outcome checks for %s", async op => {
+    const args = { body: { items } };
+    const call = (callTool: McpInvoker["callTool"]) => executeCall({ listTools: vi.fn(), callTool }, op, args);
+    const first = { id: "a", status_code: 202 };
+    const second = { id: "b", status_code: 200 };
+    const response = (results: unknown[]) => envelope(200, { data: { results } });
+    expect((await call(async () => response([first, second]))).exitCode).toBe(0);
+    expect((await call(async () => response([first, { ...second, status_code: 500 }]))).exitCode).toBe(2);
+    expect((await call(async () => response([first]))).exitCode).toBe(2);
+    expect((await call(async () => envelope(503, {}))).exitCode).toBe(2);
+    expect((await call(async () => { throw new Error("connection reset"); })).exitCode).toBe(2);
   });
 });

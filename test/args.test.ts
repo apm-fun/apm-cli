@@ -322,7 +322,7 @@ describe("task list summary", () => {
     response: {
       data: [
         {
-          task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, labels: ["x"],
+          task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, spec_hash: "a".repeat(64), labels: ["x"],
           updated_at: "2026-11-16T13:26:15.634Z", run_state: { state: "stopped", reason: "low_balance" },
           spec: { strategies: [{ id: "main" }], exec: { buy: {} } },
         },
@@ -345,7 +345,7 @@ describe("task list summary", () => {
     expect(out.exitCode).toBe(0);
     expect(out.data).toEqual({
       tasks: [{
-        task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2,
+        task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, spec_hash: "a".repeat(64),
         run_state: "stopped", run_reason: "low_balance", labels: ["x"], updated_at: "2026-11-16T13:26:15.634Z",
       }],
       next_cursor: "cur-2",
@@ -361,5 +361,37 @@ describe("task list summary", () => {
     expect(cmd.args).toEqual({ query: { limit: 5 } });
     const out = await executeCall(invoker, cmd.operation, cmd.args, cmd.summary === true);
     expect(out.data).toEqual(envelope);
+  });
+});
+
+describe("strategy task review arguments", () => {
+  it("passes the signal hash as the fourth positional and requires both path parameters", async () => {
+    const spec_hash = "a".repeat(64);
+    expect(await parseCliArgs(["task", "versions", "a"])).toEqual({
+      kind: "call", operation: "listStrategyTaskVersions", args: { path: { id: "a" } },
+    });
+    expect(await parseCliArgs(["task", "version", "a", spec_hash])).toEqual({
+      kind: "call", operation: "getStrategyTaskVersion", args: { path: { id: "a", spec_hash } },
+    });
+    await expect(parseCliArgs(["task", "versions"])).rejects.toThrow("task id");
+    await expect(parseCliArgs(["task", "version", "a"])).rejects.toThrow("spec_hash");
+  });
+
+  it("requires exactly one selector, independent of chain and display limit", async () => {
+    const parse = (...args: string[]) => parseCliArgs(["task", "performance-many", ...args]);
+    const selectors = [["--ids", "a,b"], ["--all"], ["--label", "x"], ["--group", "grp_a"]];
+    for (const [i, selector] of selectors.entries()) {
+      for (const other of selectors.slice(i + 1)) {
+        await expect(parse(...selector, ...other)).rejects.toThrow("exactly one");
+      }
+    }
+    await expect(parse("--chain", "bsc")).rejects.toThrow("exactly one");
+    await expect(parse("--ids", " , ")).rejects.toThrow("--ids");
+    await expect(parse("--label", " ")).rejects.toThrow("--label");
+    await expect(parse("--all", "--limit", "0")).rejects.toThrow("--limit");
+    await expect(parse("--all", "--cursor", "c")).rejects.toThrow("Unknown flag");
+    expect(await parse("--all", "--chain", "bsc", "--window", "1d", "--sort", "pnl_asc", "--limit", "3")).toEqual({
+      kind: "task_performance_many", selector: { all: true }, chain: "bsc", window: "1d", sort: "pnl_asc", limit: 3,
+    });
   });
 });

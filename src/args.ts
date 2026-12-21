@@ -17,11 +17,23 @@ export const MCP_OPS = {
   taskOrders: "listStrategyTaskOrders",
   taskPositions: "listStrategyTaskPositions",
   taskPerformance: "getStrategyTaskPerformance",
+  taskPerformanceMany: "queryStrategyTaskPerformance",
+  taskVersions: "listStrategyTaskVersions",
+  taskVersion: "getStrategyTaskVersion",
+  taskBatchPause: "batchPauseStrategyTasks",
   walletList: "listWallets",
   orderPlace: "placeCellOrder",
   orderCancel: "cancelCellOrder",
   orderStatus: "getCellOrderStatus",
 } as const;
+
+export interface PerformanceQuery {
+  selector: { task_ids: string[] } | { label: string } | { group_id: string } | { all: true };
+  chain?: string;
+  window?: string;
+  sort?: string;
+  limit?: number;
+}
 
 export type ParsedCliCommand =
   | { kind: "help" }
@@ -33,6 +45,7 @@ export type ParsedCliCommand =
   | { kind: "schema"; operation: string; refresh: boolean }
   | { kind: "call"; operation: string; args: Record<string, unknown>; summary?: boolean }
   | { kind: "task_create"; operation: string; idempotencyKey: string; body: Record<string, unknown> }
+  | ({ kind: "task_performance_many" } & PerformanceQuery)
   | { kind: "task_get"; operation: string; id: string }
   | { kind: "task_patch"; operation: string; id: string; ifMatch: string; patch: Record<string, unknown> }
   | { kind: "task_swap_wallet"; from: string; to: string; chain?: string; label?: string; apply: boolean }
@@ -71,6 +84,9 @@ const FLAG_OPTIONS = {
   from: { type: "string" },
   to: { type: "string" },
   ids: { type: "string" },
+  group: { type: "string" },
+  window: { type: "string" },
+  sort: { type: "string" },
   set: { type: "string", multiple: true },
 } as const;
 
@@ -157,6 +173,7 @@ type SubcommandBuilder = (
   arg: string | undefined,
   values: FlagValues,
   deps: ParseDependencies,
+  arg4?: string,
 ) => Promise<ParsedCliCommand>;
 
 function taskReadSpec(
@@ -192,11 +209,39 @@ function taskTransitionSpec(op: string, action: string, allowClosePosition: bool
   };
 }
 
+function taskIds(raw: string): string[] {
+  return raw.split(",").map((id) => id.trim()).filter(Boolean);
+}
+
+const performanceMany: SubcommandBuilder = async (_arg, values) => {
+  allow(values, ["ids", "label", "group", "all", "chain", "window", "sort", "limit"]);
+  if ([values.ids, values.label, values.group, values.all].filter((v) => v !== undefined).length !== 1) {
+    throw new Error("task performance-many requires exactly one of --ids, --label, --group or --all.");
+  }
+  const option = (key: keyof typeof FLAG_OPTIONS) =>
+    values[key] === undefined ? undefined : req(values[key] as string, `--${key}`);
+  const ids = option("ids");
+  const label = option("label");
+  const group = option("group");
+  let selector: PerformanceQuery["selector"];
+  if (ids) {
+    const task_ids = [...new Set(taskIds(ids))];
+    if (!task_ids.length) throw new Error("Missing task IDs for --ids");
+    selector = { task_ids };
+  } else if (label) selector = { label };
+  else if (group) selector = { group_id: group };
+  else selector = { all: true };
+  return {
+    kind: "task_performance_many", selector, chain: option("chain"), window: option("window"),
+    sort: option("sort"), ...buildQuery(values, ["limit"]),
+  };
+};
+
 function taskManySpec(action: "patch" | "pause" | "resume"): SubcommandBuilder {
   return async (_arg, values) => {
     allow(values, action === "patch" ? ["set", "label", "chain", "ids", "all", "apply"] : ["label", "chain", "ids", "all", "apply"]);
     const name = `task ${action}-many`;
-    const ids = typeof values.ids === "string" ? values.ids.split(",").map((id) => id.trim()).filter(Boolean) : undefined;
+    const ids = typeof values.ids === "string" ? taskIds(values.ids) : undefined;
     const select: TaskSelection = {
       label: (values.label as string | undefined)?.trim() || undefined,
       chain: (values.chain as string | undefined)?.trim() || undefined,
@@ -307,6 +352,14 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
     orders: taskReadSpec(MCP_OPS.taskOrders, "orders", ["limit", "cursor"]),
     positions: taskReadSpec(MCP_OPS.taskPositions, "positions", []),
     performance: taskReadSpec(MCP_OPS.taskPerformance, "performance", []),
+    "performance-many": performanceMany,
+    versions: taskReadSpec(MCP_OPS.taskVersions, "versions", []),
+    version: async (idArg, values, _deps, hashArg) => {
+      allow(values, []);
+      const id = req(idArg, "task id: apm-fun task version <id> <spec_hash>");
+      const spec_hash = req(hashArg, "spec_hash: apm-fun task version <id> <spec_hash>");
+      return { kind: "call", operation: MCP_OPS.taskVersion, args: { path: { id, spec_hash } } };
+    },
   },
   order: {
     buy: orderPlaceSpec("buy"),
@@ -357,7 +410,7 @@ export async function parseCliArgs(
     if (!builder) {
       throw new Error(`Unknown ${cmd} subcommand: ${action}. Expected: ${Object.keys(group).join(", ")}.`);
     }
-    return builder(arg3, values, deps);
+    return builder(arg3, values, deps, pos[3]);
   }
 
   switch (cmd) {

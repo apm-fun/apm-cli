@@ -10,7 +10,7 @@
     {
       "name": "apm-fun",
       "description": "APM Agent Skill for configuring 24/7 on-chain strategy tasks, inspecting results, and placing spot orders via @apm-fun/cli.",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "author": {
         "name": "APM",
         "url": "https://apm.fun"

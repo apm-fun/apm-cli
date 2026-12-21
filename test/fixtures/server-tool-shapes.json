@@ -1,4 +1,63 @@
 {
+ "batchPauseStrategyTasks": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "body": {
+     "additionalProperties": false,
+     "description": "Batch pause or resume.",
+     "properties": {
+      "items": {
+       "description": "1 to 100 configs. One failing item does not fail the rest.",
+       "items": {
+        "additionalProperties": false,
+        "description": "One config in a batch pause or resume.",
+        "properties": {
+         "close_position": {
+          "default": false,
+          "description": "batch-pause: also close positions this config opened. batch-resume: true on any item rejects the whole request. Default false.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Config id to pause or resume.",
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+         },
+         "if_match": {
+          "description": "Quoted ETag of the version you last read, for example \"3\". Checked per item, not as a request header.",
+          "minLength": 1,
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "if_match"
+        ],
+        "type": "object"
+       },
+       "maxItems": 100,
+       "minItems": 1,
+       "type": "array"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "body"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/strategy-tasks/batch-pause",
+  "scopes": [
+   "copytrade:write"
+  ]
+ },
  "cancelCellOrder": {
   "inputSchema": {
    "additionalProperties": false,
@@ -230,6 +289,42 @@
   },
   "method": "GET",
   "path": "/v1/strategy-tasks/{id}/performance",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
+ "getStrategyTaskVersion": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      },
+      "spec_hash": {
+       "description": "Hash of the stored configuration, e.g. decision.spec_hash from a signal record.",
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "spec_hash"
+     ],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/{id}/versions/{spec_hash}",
   "scopes": [
    "copytrade:read"
   ]
@@ -476,6 +571,55 @@
    "copytrade:read"
   ]
  },
+ "listStrategyTaskVersions": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "description": "Strategy task ID.",
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    },
+    "query": {
+     "additionalProperties": false,
+     "properties": {
+      "cursor": {
+       "description": "Opaque next_cursor from the previous page for this task.",
+       "minLength": 1,
+       "type": "string"
+      },
+      "limit": {
+       "default": 20,
+       "description": "Maximum configurations per page, 1 to 50 (default 20).",
+       "maximum": 50,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "method": "GET",
+  "path": "/v1/strategy-tasks/{id}/versions",
+  "scopes": [
+   "copytrade:read"
+  ]
+ },
  "listStrategyTasks": {
   "inputSchema": {
    "additionalProperties": false,
@@ -488,6 +632,12 @@
        "minLength": 1,
        "type": "string"
       },
+      "group_id": {
+       "description": "Optional filter to tasks belonging to a specific strategy task group ID (grp_...).",
+       "maxLength": 128,
+       "minLength": 1,
+       "type": "string"
+      },
       "label": {
        "description": "Filter to configs carrying this caller-defined label.",
        "maxLength": 24,
@@ -496,9 +646,7 @@
       },
       "limit": {
        "default": 50,
-       "description": "Maximum tasks per page, from 1 to 100.",
-       "maximum": 100,
-       "minimum": 1,
+       "description": "Maximum tasks per page, 1 to 100 (default 50). Values outside the range are clamped to the nearest bound; `meta.adjusted` reports the value used.",
        "type": "integer"
       }
      },
@@ -612,6 +760,104 @@
   "scopes": [
    "orders:buy",
    "orders:sell"
+  ]
+ },
+ "queryStrategyTaskPerformance": {
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "body": {
+     "additionalProperties": false,
+     "properties": {
+      "all": {
+       "description": "Select all non-deleted strategy tasks.",
+       "enum": [
+        true
+       ],
+       "type": "boolean"
+      },
+      "chain": {
+       "description": "Execution chain to query. Only owned tasks configured on this chain are included.",
+       "enum": [
+        "solana",
+        "bsc",
+        "robinhood"
+       ],
+       "type": "string"
+      },
+      "fields": {
+       "default": "core",
+       "description": "Compact columns and row arrays, or full objects with lifetime and window fees.",
+       "enum": [
+        "core",
+        "full"
+       ],
+       "type": "string"
+      },
+      "group_id": {
+       "description": "Group members including recently removed members, excluding deleted tasks.",
+       "maxLength": 128,
+       "minLength": 1,
+       "type": "string"
+      },
+      "label": {
+       "description": "Exact saved task label, as in listStrategyTasks. Excludes deleted tasks.",
+       "maxLength": 24,
+       "minLength": 1,
+       "type": "string"
+      },
+      "limit": {
+       "description": "Maximum rows after sorting. Defaults to 100 for core and 50 for full.",
+       "maximum": 2000,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "sort": {
+       "default": "pnl_abs_desc",
+       "description": "Sort by lifetime PnL, window realized PnL or average native buy tip. Nulls last, ties by task ID.",
+       "enum": [
+        "pnl_abs_desc",
+        "pnl_desc",
+        "pnl_asc",
+        "window_realized_desc",
+        "window_realized_asc",
+        "avg_buy_tip_desc"
+       ],
+       "type": "string"
+      },
+      "task_ids": {
+       "description": "1 to 2,000 owned task IDs, including deleted tasks. Missing and foreign IDs are omitted.",
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "maxItems": 2000,
+       "minItems": 1,
+       "type": "array"
+      },
+      "window": {
+       "default": "7d",
+       "description": "UTC calendar days including today.",
+       "enum": [
+        "1d",
+        "7d",
+        "30d"
+       ],
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   },
+   "required": [
+    "body"
+   ],
+   "type": "object"
+  },
+  "method": "POST",
+  "path": "/v1/strategy-tasks/performance/query",
+  "scopes": [
+   "copytrade:read"
   ]
  },
  "resumeStrategyTask": {

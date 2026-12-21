@@ -1,4 +1,4 @@
-import { asEnvelope, extractRawPayload, invokeTool, type ExecutionOutput } from "./execution.js";
+import { asEnvelope, extractRawPayload, invokeTool, taskResultCounts, type ExecutionOutput } from "./execution.js";
 import { PreSendError, type McpInvoker } from "./mcp.js";
 
 export interface TaskRow {
@@ -6,6 +6,7 @@ export interface TaskRow {
   name?: string;
   chain: string;
   status?: string;
+  version: number;
   spec?: Record<string, any>;
   engine?: { sync_state?: string };
 }
@@ -74,22 +75,24 @@ export async function callOk(
       throw new StepError(
         `${operation} failed${envelope ? ` (HTTP ${envelope.status})` : ""}`,
         envelope ? envelope.response : payload,
-        (envelope?.status ?? 0) >= 500,
+        envelope ? envelope.status >= 500 : !result!.isError,
       );
     }
     return { response: envelope.response, headers: envelope.headers };
   }
 }
 
-export async function listAllTasks(invoker: McpInvoker, operation: string, sleep: Sleep, label?: string): Promise<TaskRow[]> {
+export async function listAllTasks(invoker: McpInvoker, operation: string, sleep: Sleep, label?: string, groupId?: string): Promise<TaskRow[]> {
   const tasks: TaskRow[] = [];
   let cursor: string | undefined;
   do {
     const query: Record<string, unknown> = { limit: 100 };
     if (label) query.label = label;
+    if (groupId) query.group_id = groupId;
     if (cursor) query.cursor = cursor;
     const { response } = await callOk(invoker, operation, { query }, sleep);
-    tasks.push(...((response?.data ?? []) as TaskRow[]));
+    if (!Array.isArray(response?.data)) throw new StepError("Invalid task list response", response, false);
+    tasks.push(...response.data);
     cursor = typeof response?.meta?.next_cursor === "string" ? response.meta.next_cursor : undefined;
   } while (cursor);
   return tasks;
@@ -118,7 +121,7 @@ export const isRunning = (task: TaskRow): boolean => task.spec?.enabled === true
 export type Step =
   | { skip: string }
   | { patch: Record<string, unknown> }
-  | { transition: "pause" | "resume" };
+  | { transition: "resume" };
 
 export type TaskResult = Record<string, unknown> & { result: "changed" | "skipped" | "failed" | "unknown" | "changed_left_paused" };
 
@@ -146,7 +149,7 @@ export async function applyStep(
     if ("transition" in step) {
       current = await waitSynced(invoker, ops.taskGet, id, sleep);
       sent = true;
-      await write(step.transition === "pause" ? ops.taskPause : ops.taskResume, current.etag);
+      await write(ops.taskResume, current.etag);
       return { result: "changed" };
     }
     const wasRunning = isRunning(current.task);
@@ -190,20 +193,19 @@ export async function applyStep(
 }
 
 export function summarize(results: TaskResult[], extra: Record<string, unknown>): ExecutionOutput {
-  const count = (kind: TaskResult["result"]) => results.filter((item) => item.result === kind).length;
-  const failed = count("failed") + count("changed_left_paused");
-  const unknown = count("unknown");
+  const { exitCode, changed, failed, unknown } = taskResultCounts(results);
+  const nextStep = extra.action === "pause"
+    ? "Check each failed or unknown task with 'apm-fun task get <id>'. Review its state and version before retrying."
+    : "Check each failed or unknown task with 'apm-fun task get <id>' (task_state says what state it was left in; resume paused ones with 'apm-fun task resume'). Rerun without --apply to see what still differs.";
   return {
-    exitCode: unknown > 0 ? 2 : failed > 0 ? 1 : 0,
+    exitCode,
     data: {
-      changed: count("changed"),
+      changed,
       failed,
       unknown,
       results,
       ...extra,
-      ...(unknown > 0 || failed > 0
-        ? { next_step: "Check each failed or unknown task with 'apm-fun task get <id>' (task_state says what state it was left in; resume paused ones with 'apm-fun task resume'). Rerun without --apply to see what still differs." }
-        : {}),
+      ...(exitCode ? { next_step: nextStep } : {}),
     },
   };
 }
