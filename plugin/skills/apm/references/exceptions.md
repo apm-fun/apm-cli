@@ -1,8 +1,8 @@
 # Exceptions Reference
 
-Default to StrategyTask tools for all standard `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, and `fomo_callout` workflows across `solana`, `bsc`, and `robinhood`. Only use the two exceptions below when specifically needed.
+Default to StrategyTask tools for all standard `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, and `fomo_callout` workflows across `solana`, `bsc`, and `robinhood`, and for `hyperliquid` copy tasks. Only use the two exceptions below when specifically needed.
 
-Note: Raw `call <operation>` passes the full MCP tool argument object (`{ path, query, headers, body }`). Always inspect `schema <operation>` first. Never call `placeCellOrder` directly via `call` — always use `order buy|sell`.
+Note: Raw `call <operation>` passes the full MCP tool argument object (`{ path, query, headers, body }`). Always inspect `schema <operation>` first. Use `order buy|sell|cancel` for order writes on every chain.
 
 The `task performance-many`, `task versions`, `task version` and `task pause-many` commands operate on strategy task IDs. Only explicit `--ids` can include deleted tasks in batch performance. Deleted tasks return 404 for version history. A standalone auto-sell ID or an unmigrated legacy config ID cannot substitute for a strategy task ID.
 

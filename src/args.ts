@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { parseArgs } from "node:util";
+import { ORDER_OPS, orderRoute } from "./orders.js";
 import { parseFieldSet, type FieldSet, type TaskSelection } from "./taskMany.js";
 
 export const MCP_OPS = {
@@ -22,9 +23,7 @@ export const MCP_OPS = {
   taskVersion: "getStrategyTaskVersion",
   taskBatchPause: "batchPauseStrategyTasks",
   walletList: "listWallets",
-  orderPlace: "placeCellOrder",
-  orderCancel: "cancelCellOrder",
-  orderStatus: "getCellOrderStatus",
+  ...ORDER_OPS,
 } as const;
 
 export interface PerformanceQuery {
@@ -280,7 +279,7 @@ function orderPlaceSpec(side: "buy" | "sell"): SubcommandBuilder {
     const requestId = flagReqId ?? jsonReqId ?? (deps.generateRequestId ?? (() => crypto.randomUUID()))();
     return {
       kind: "order_place",
-      operation: MCP_OPS.orderPlace,
+      operation: orderRoute(chain).place,
       chain,
       side,
       requestId,
@@ -368,13 +367,14 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
       allow(values, ["chain"]);
       const chain = req(values.chain as string | undefined, "--chain <chain>");
       const orderId = req(orderIdArg, "order_id: apm-fun order cancel <order_id> --chain <chain>");
-      return { kind: "order_cancel", operation: MCP_OPS.orderCancel, chain, orderId };
+      return { kind: "order_cancel", operation: orderRoute(chain).cancel, chain, orderId };
     },
     status: async (orderIdArg, values) => {
       allow(values, ["chain"]);
       const chain = req(values.chain as string | undefined, "--chain <chain>");
       const orderId = req(orderIdArg, "order_id: apm-fun order status <order_id> --chain <chain>");
-      return { kind: "call", operation: MCP_OPS.orderStatus, args: { path: { chain, order_id: orderId } } };
+      const route = orderRoute(chain);
+      return { kind: "call", operation: route.status, args: { path: { ...route.path, order_id: orderId } } };
     },
   },
 };
