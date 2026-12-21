@@ -30,9 +30,9 @@ Example kinds: `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, `fomo_callou
 
 ## fomo.family Callouts (`fomo_callout`)
 
-`task example --kind fomo_callout` returns a buy task on the fomo.family thesis callout feed: `on` is one `social_mention` trigger with the single source `{ "platform": "fomo", "source_id": "thesis" }` (it cannot mix with other sources), and `when.all` starts with `signal.author` `in` the callers to follow.
+`task example --chain <solana|bsc|robinhood> --kind fomo_callout` returns a buy task on the fomo.family thesis callout feed: `on` is one `social_mention` trigger with the single source `{ "platform": "fomo", "source_id": "thesis" }` (it cannot mix with other sources), and `when.all` starts with `signal.author` `in` the callers to follow.
 
-- Replace the placeholder in `strategies.0.entries.0.when.all.0.v` with 1–200 callers as `{ "handle": "<handle or fomo.family profile link>" }`. Every entry needs this list.
+- Replace the placeholder in `spec.strategies.0.entries.0.when.all.0.v` with 1–200 callers as `{ "handle": "<handle or fomo.family profile link>" }`. Every entry needs this list.
 - On `task validate` / `task create` the server resolves each handle to the caller's stable user ID (renames do not change who is followed). `pump_caller_not_found` means an unknown handle; `pump_caller_lookup_failed` means the lookup failed, retry later. Nothing is saved in either case.
 - Live mode only, on `solana`, `bsc` and `robinhood`, with market and limit buys.
 - Optional caller conditions: `signal.author` `nin`, `caller.cost_basis_usd`, `caller.holding_usd` (a direct child of the root `all`), `caller.hold_sec`, `signal.caller_rank`. Pump.fun-only caller leaves and `signal.text` are rejected. Read `schema createStrategyTask` for the full rules.
