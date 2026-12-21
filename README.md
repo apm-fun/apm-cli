@@ -107,6 +107,8 @@ npx -y @apm-fun/cli@0.2.0 order cancel <order_id> --chain solana
 
 ### 4. Hyperliquid Account and Orders
 
+With `portfolio:read`, use [Hyperliquid queries](plugin/skills/apm/references/hyperliquid.md#markets-traders-and-account-history) to browse perp markets and the leaderboard, look up any trader by address and review your account history.
+
 Check `npx -y @apm-fun/cli@0.2.0 call getPerpAccount`. If `data` is `null`, inspect `npx -y @apm-fun/cli@0.2.0 schema openPerpAccount`. Opening an account creates a user-owned Privy wallet with a key you can export on the website. APM's trading agent can trade, cancel and set leverage but cannot withdraw. You also authorize a platform fee up to 1% and USDC transfers to the APM settlement address.
 
 > No platform fee for now. Later, about 0.05% on perps and 0.1% on spot sells. The 1% you approve is only a cap.

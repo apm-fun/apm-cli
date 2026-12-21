@@ -107,6 +107,8 @@ npx -y @apm-fun/cli@0.2.0 order cancel <order_id> --chain solana
 
 ### 4. Hyperliquid 开户与下单
 
+使用 `portfolio:read` 权限，你可以查看永续合约行情和排行榜、按地址查询交易员信息，或查看自己的账户历史记录（[查询示例](plugin/skills/apm/references/hyperliquid.md#markets-traders-and-account-history)）。
+
 先运行 `npx -y @apm-fun/cli@0.2.0 call getPerpAccount`。如果 `data` 为 `null`，用 `npx -y @apm-fun/cli@0.2.0 schema openPerpAccount` 查看开户说明。开户会创建一个归你所有的 Privy 钱包，你可以在网站导出私钥。APM 的交易代理可以下单、撤单和设置杠杆，不能提现。你还会授权最高 1% 的平台费，以及向 APM 结算地址转入 USDC。
 
 > 现在不收平台费。以后预计永续约 0.05%、现货卖出约 0.1%。授权的 1% 只是上限。

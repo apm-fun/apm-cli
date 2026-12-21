@@ -45,7 +45,7 @@ For Solana, BSC and Robinhood:
 - Generic: `npx -y @apm-fun/cli@0.2.0 ops [keyword]` | `schema <op>` | `call <op> --json <@file|-|inline>`
 - Tasks: `npx -y @apm-fun/cli@0.2.0 task example|validate|create|get|list|patch|patch-many|pause-many|resume-many|swap-wallet|pause|resume|delete|trades|orders|positions|performance`
 - Orders: `npx -y @apm-fun/cli@0.2.0 order buy|sell|cancel|status --chain <solana|bsc|robinhood|hyperliquid>`
-- Hyperliquid: use `schema <op>` then `call <op>` for [accounts, funding, leverage and copy records](references/hyperliquid.md). Discover reads with `ops Perp`.
+- Hyperliquid: use `schema <op>` then `call <op>` for [accounts, funding, markets, the leaderboard, trader lookup, account history, leverage and copy records](references/hyperliquid.md). Discover reads with `ops Perp`.
 
 ## Exceptions
 

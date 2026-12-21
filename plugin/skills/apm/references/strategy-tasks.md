@@ -42,6 +42,8 @@ This is not FOMO-handle copy trading (copying a FOMO user's own trades), which u
 
 ## Hyperliquid copy tasks
 
+Hyperliquid tasks do not support sharing, templates, backtests or cross-chain strategies.
+
 Use the same StrategyTask tools. There is no `task example --chain hyperliquid`. Start with this trimmed task spec. Set `wallet_id` to the `account_id` and `address` to the `address` from `getPerpAccount`, and replace the leader addresses. Use exactly one [HL account](hyperliquid.md) wallet, one strategy, one entry, one `wallet_trade` trigger with `side: "buy"` and leader 0x addresses in `targets`, and only `copy` in `do`.
 
 ```json
