@@ -30,7 +30,7 @@ Amounts: a buy `amount` is in the chain's native coin (SOL, BNB, ETH). A sell `a
 
 ## Unknown Outcomes (Exit Code 2)
 
-An order is definitely rejected (`exit 1`) **only** on a pre-send error (not logged in, origin mismatch, refresh/connect failure, pre-send journal failure), missing permission, a server `-32602` input-validation rejection, a `4xx` server envelope, or a `2xx` answer whose order `status` is `failed` (nothing executed; `error` carries the `error_code`, and the journal records `rejected`). Success (`exit 0`) requires a `2xx` server envelope with any other status.
+An order is definitely rejected (`exit 1`) **only** on a pre-send error (not logged in, origin mismatch, refresh/connect failure, pre-send journal failure), missing permission, a server `-32602` input-validation rejection, a `4xx` server envelope, or an `order buy|sell` `2xx` answer whose order `status` is `failed` (nothing executed; `error` carries the server `error_code`, or `ORDER_FAILED` when it sends none, and the journal records `rejected`). `order status` and `order cancel` report a `failed` order with exit 0. Success (`exit 0`) requires a `2xx` server envelope with any other status.
 
 **Every other outcome after `tools/call` is sent exits with code `2` (`outcome_unknown`)**:
 - Any `5xx` server envelope (`500`, `502 cell_gateway_unavailable`, `502 DELIVERY_OUTCOME_UNKNOWN`, `502 EXECUTOR_UNAVAILABLE`, `503`, `504`, etc.)

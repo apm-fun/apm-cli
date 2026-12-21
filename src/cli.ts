@@ -61,7 +61,7 @@ Usage:
 
 Exit codes:
   0  Success
-  1  Definite error / rejected (4xx, order status "failed", missing permission, or local pre-send error)
+  1  Definite error / rejected (4xx, order buy|sell answered with status "failed", missing permission, or local pre-send error)
   2  Outcome unknown (5xx or error after sending; check status or retry with same request_id)
 `;
 
