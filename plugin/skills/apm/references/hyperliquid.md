@@ -1,6 +1,6 @@
 # Hyperliquid Reference
 
-Check `npx -y @apm-fun/cli@0.2.0 status`. Use `portfolio:read` for account and funding reads and add `portfolio:write` for account opening, deposits and withdrawals. Discover other reads with `npx -y @apm-fun/cli@0.2.0 ops Perp`.
+Check `npx -y @apm-fun/cli@0.2.0 status`. Use `portfolio:read` for account and funding reads and add `portfolio:write` for account opening, deposits and withdrawals. Find Hyperliquid operations with `npx -y @apm-fun/cli@0.2.0 ops Perp`.
 
 Inspect `schema <op>` first. Pass the full MCP argument object (`{ path, query, headers, body }`) to `call`, including only the parts the schema accepts. Replace placeholders and example amounts with confirmed values. Use [order commands](orders.md#hyperliquid) for placements and cancellations.
 
@@ -54,6 +54,39 @@ npx -y @apm-fun/cli@0.2.0 call createPerpWithdrawal --json '{"body":{"request_id
 npx -y @apm-fun/cli@0.2.0 call getPerpWithdrawal --json '{"path":{"withdrawal_id":"<withdrawal_id>"}}'
 ```
 
+## Markets, traders and account history
+
+Use `portfolio:read` for all ten tools. For the leaderboard and both stats calls, set `query.window` to `day|week|month|allTime` (default `month`).
+
+**Markets and leaderboard.** Call `listPerpMarkets` without arguments for active perps on the main and builder DEXs, including mark and oracle prices, 24h change, hourly funding, open interest, 24h volume and leverage limits. Rank traders with `listPerpLeaderboard`. Set `sort` to `pnl|roi|vlm|accountValue` (default `pnl`) and `dir` to `desc|asc` (default `desc`). Use `search` for a case-insensitive match within an address or display name (up to 128 characters). Page with a zero-based `offset` (default 0) and `limit` (1–100, default 50).
+
+```bash
+npx -y @apm-fun/cli@0.2.0 call listPerpMarkets
+npx -y @apm-fun/cli@0.2.0 call listPerpLeaderboard --json '{"query":{"window":"week","sort":"roi","dir":"desc","offset":0,"limit":20}}'
+```
+
+**Any trader.** Pass any public HL address (`0x` + 40 hex digits) as `path.address`. Use `getPerpTrader` for positions, spot balances, open orders, margin summary and portfolio history across time windows. On the leaderboard and trader profile, `copiers` counts running APM copy tasks following the address. Use `getPerpTraderStats` for realized PnL, daily results, fees, volume, maximum drawdown, annualized Sharpe ratio, long/short bias and ROI based on the first positive portfolio value in the window.
+
+Use `listPerpTraderFills` for trades and `listPerpTraderFunding` for funding payments. For these and the corresponding account calls, pass `query.start_ms` (≥ 0) and optionally `query.end_ms` (positive and ≥ `start_ms`). Use inclusive Unix timestamps in milliseconds. Both fills tools return up to 2,000 fills per call. Pass a non-null `next_start_ms` as `query.start_ms` for the next page.
+
+```bash
+npx -y @apm-fun/cli@0.2.0 call getPerpTrader --json '{"path":{"address":"<HL_address>"}}'
+npx -y @apm-fun/cli@0.2.0 call listPerpTraderFills --json '{"path":{"address":"<HL_address>"},"query":{"start_ms":1735689600000,"end_ms":1735775999999}}'
+npx -y @apm-fun/cli@0.2.0 call listPerpTraderFunding --json '{"path":{"address":"<HL_address>"},"query":{"start_ms":1735689600000}}'
+npx -y @apm-fun/cli@0.2.0 call getPerpTraderStats --json '{"path":{"address":"<HL_address>"},"query":{"window":"week"}}'
+```
+
+**Your account.** Pass the `account_id` from `getPerpAccount` as `path.account_id`. Expect `404 not_found` for a missing account and `409 perp_account_not_ready` if the account is not ready. Use `listPerpAccountFills` for each fill's `source` (`manual|copy|tpsl|other_frontend`) and `task_splits`. Use `listPerpAccountFundingPayments` for funding allocations by task and the `manual_usdc` remainder. Use `getPerpAccountStats` for the same metrics as trader stats, with ROI based on APM net deposits (credited deposits minus completed withdrawals).
+
+Use `listPerpAccountTransfers` for deposits, withdrawals and transfers from APM (`origin: "apm"`) and external sources (`origin: "external"`), newest first. Set `limit` to 1–100 (default 50). Pass a non-null `next_before_ms` as `query.before_ms` to fetch earlier transfers, excluding that timestamp.
+
+```bash
+npx -y @apm-fun/cli@0.2.0 call listPerpAccountFills --json '{"path":{"account_id":"<account_id>"},"query":{"start_ms":1735689600000}}'
+npx -y @apm-fun/cli@0.2.0 call listPerpAccountFundingPayments --json '{"path":{"account_id":"<account_id>"},"query":{"start_ms":1735689600000}}'
+npx -y @apm-fun/cli@0.2.0 call listPerpAccountTransfers --json '{"path":{"account_id":"<account_id>"},"query":{"limit":20}}'
+npx -y @apm-fun/cli@0.2.0 call getPerpAccountStats --json '{"path":{"account_id":"<account_id>"},"query":{"window":"week"}}'
+```
+
 ## Leverage
 
 Require `orders:leverage` and **separate explicit confirmation** of wallet, coin, whole-number leverage (at least 1) and margin mode (`cross|isolated`). The change applies immediately to the entire account on that coin, including open positions, manual orders and every copy task.
@@ -66,6 +99,8 @@ npx -y @apm-fun/cli@0.2.0 call updateHLLeverage --json '{"body":{"wallet":"<HL_a
 Check `status` for `applied` or `rejected` with `error_code`. Treat `502 EXECUTOR_UNAVAILABLE` as unknown.
 
 ## Copy records
+
+Hyperliquid tasks do not support sharing, templates, backtests or cross-chain strategies.
 
 Use `copytrade:read` for [HL copy tasks](strategy-tasks.md#hyperliquid-copy-tasks). Omit `kind` for all records or filter by `sync|unfollowed|warning|quality`. Pass the previous `next_before_ms` as `query.before_ms` for the next page.
 

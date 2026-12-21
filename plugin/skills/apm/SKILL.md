@@ -46,7 +46,7 @@ For Solana, BSC and Robinhood:
 - Generic: `npx -y @apm-fun/cli@0.2.0 ops [keyword]` | `schema <op>` | `call <op> --json <@file|-|inline>`
 - Tasks: `npx -y @apm-fun/cli@0.2.0 task example|validate|create|get|list|patch|patch-many|pause-many|resume-many|swap-wallet|pause|resume|delete|trades|orders|positions|performance|performance-many|versions|version`
 - Orders: `npx -y @apm-fun/cli@0.2.0 order buy|sell|cancel|status --chain <solana|bsc|robinhood|hyperliquid>`
-- Hyperliquid: use `schema <op>` then `call <op>` for [accounts, funding, leverage and copy records](references/hyperliquid.md). Discover reads with `ops Perp`.
+- Hyperliquid: use `schema <op>` then `call <op>` for [accounts, funding, markets, the leaderboard, trader lookup, account history, leverage and copy records](references/hyperliquid.md). Discover reads with `ops Perp`.
 
 For any `call` operation with an HTTP 200 tool success and nonempty `response.data.results` containing a numeric `status_code` on every item, inspect the raw results. Exit `2` means an item has `code="unknown"` or status ≥ 500. Otherwise exit `1` means an item has status ≥ 400. Exit `0` includes 202. Missing strategy batch pause or resume results also mean exit `2`.
 
