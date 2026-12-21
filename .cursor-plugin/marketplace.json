@@ -4,13 +4,13 @@
     "name": "APM"
   },
   "metadata": {
-    "description": "Official APM plugin for 24/7 on-chain strategy tasks and spot orders."
+    "description": "Official APM plugin for 24/7 on-chain strategy tasks, spot orders and Hyperliquid perps."
   },
   "plugins": [
     {
       "name": "apm-fun",
       "source": "plugin",
-      "description": "APM Agent Skill for configuring 24/7 on-chain strategy tasks, inspecting results, and placing spot orders via @apm-fun/cli."
+      "description": "APM Agent Skill for configuring 24/7 on-chain strategy tasks, inspecting results, and trading spot and Hyperliquid perps via @apm-fun/cli."
     }
   ]
 }

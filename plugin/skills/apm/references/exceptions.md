@@ -1,8 +1,8 @@
 # Exceptions Reference
 
-Default to StrategyTask tools for all standard `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, and `fomo_callout` workflows across `solana`, `bsc`, and `robinhood`. Only use the two exceptions below when specifically needed.
+Default to StrategyTask tools for all standard `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, and `fomo_callout` workflows across `solana`, `bsc`, and `robinhood`, and for `hyperliquid` copy tasks. Only use the two exceptions below when specifically needed.
 
-Note: Raw `call <operation>` passes the full MCP tool argument object (`{ path, query, headers, body }`). Always inspect `schema <operation>` first. Never call `placeCellOrder` directly via `call` — always use `order buy|sell`.
+Note: Raw `call <operation>` passes the full MCP tool argument object (`{ path, query, headers, body }`). Always inspect `schema <operation>` first. Use `order buy|sell|cancel` for order writes on every chain.
 
 ## 1. Copy Trade by FOMO Handle
 
@@ -10,8 +10,8 @@ This copies a FOMO user's own trades; following their fomo.family thesis callout
 
 Inspect its live schema and invoke via `call`:
 ```bash
-npx -y @apm-fun/cli@0.1.1 schema createCopyTradeConfig
-npx -y @apm-fun/cli@0.1.1 call createCopyTradeConfig --json @copy-fomo.json
+npx -y @apm-fun/cli@0.2.0 schema createCopyTradeConfig
+npx -y @apm-fun/cli@0.2.0 call createCopyTradeConfig --json @copy-fomo.json
 ```
 
 Apply the same confirmation rule (recap chain, wallet, target FOMO handle, amounts, and slippage before executing).
@@ -22,9 +22,9 @@ Standalone auto-sell rules are independent resources (`/v1/auto-sell-tasks`), no
 
 Discover and inspect the `*AutoSellTask` tools on demand:
 ```bash
-npx -y @apm-fun/cli@0.1.1 ops AutoSellTask
-npx -y @apm-fun/cli@0.1.1 schema createAutoSellTask
-npx -y @apm-fun/cli@0.1.1 call createAutoSellTask --json @autosell.json
+npx -y @apm-fun/cli@0.2.0 ops AutoSellTask
+npx -y @apm-fun/cli@0.2.0 schema createAutoSellTask
+npx -y @apm-fun/cli@0.2.0 call createAutoSellTask --json @autosell.json
 ```
 
 Recap chain, wallet, token/conditions, and trigger thresholds before creating, updating, or deleting an auto-sell task.

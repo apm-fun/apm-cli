@@ -195,11 +195,11 @@ describe("task create/get/patch envelope handling, missing-scope guidance, and d
     expect(callTool).toHaveBeenCalledTimes(2);
   });
 
-  it("refuses placeCellOrder and cancelCellOrder via generic call, pointing to order buy|sell|cancel", async () => {
+  it("refuses Cell and Hyperliquid order writes via generic call, pointing to order buy|sell|cancel", async () => {
     const callTool = vi.fn();
     const invoker: McpInvoker = { listTools: vi.fn(), callTool };
 
-    for (const op of ["placeCellOrder", "cancelCellOrder"]) {
+    for (const op of ["placeCellOrder", "cancelCellOrder", "placeHLOrder", "cancelHLOrder"]) {
       const out = await executeCall(invoker, op, { path: { chain: "solana" }, body: {} });
       expect(out.exitCode).toBe(1);
       expect(out.data).toMatchObject({

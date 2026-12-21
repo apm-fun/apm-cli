@@ -2,6 +2,7 @@ import type { CachedTool } from "./cache.js";
 import { PKG_NAME, PKG_VERSION } from "./config.js";
 import { appendOrderJournal, type OrderJournalStatus } from "./journal.js";
 import { PreSendError, type McpInvoker, type McpToolResult } from "./mcp.js";
+import { ORDER_OPS, orderRoute } from "./orders.js";
 
 export interface ExecutionOutput {
   exitCode: number;
@@ -14,7 +15,9 @@ export interface ServerEnvelope {
   response: unknown;
 }
 
-const GUARDED_ORDER_OPS = new Set(["placeCellOrder", "cancelCellOrder"]);
+const GUARDED_ORDER_OPS = new Set<string>([
+  ORDER_OPS.orderPlace, ORDER_OPS.orderCancel, ORDER_OPS.hlOrderPlace, ORDER_OPS.hlOrderCancel,
+]);
 
 function isToolNotFoundText(text: string): boolean {
   const lower = text.toLowerCase();
@@ -26,7 +29,7 @@ function isInputValidationErrorText(text: string): boolean {
 }
 
 export function formatMissingPermissionMessage(operation: string): string {
-  return `Operation '${operation}' is not offered to this login. Either the permission for it was not granted (buy, sell and cancel are opt-in on the consent page and need 2FA), or this server does not have the operation. Check 'apm-fun status' and 'apm-fun ops'; run 'apm-fun login' again to change permissions.`;
+  return `Operation '${operation}' is not offered to this login. Either the permission for it was not granted (buy, sell, cancel and leverage are opt-in on the consent page and need 2FA), or this server does not have the operation. Check 'apm-fun status' and 'apm-fun ops'; run 'apm-fun login' again to change permissions.`;
 }
 
 export function extractRawPayload(result: McpToolResult): unknown {
@@ -453,9 +456,10 @@ export async function executeOrderPlace(
     }
   };
 
+  const { path } = orderRoute(opts.chain);
   const outcome = await callOrderWithInvertedOutcome(invoker, {
     operation: opts.operation,
-    args: { path: { chain: opts.chain }, body: bodyCopy },
+    args: path ? { path, body: bodyCopy } : { body: bodyCopy },
     context: { chain: opts.chain, side: opts.side, request_id: opts.requestId },
     retryCommand,
     thrownNextStep: `Order outcome is UNKNOWN (error after sending; the gateway may have accepted it). Do NOT generate a new request_id. Retry with: ${retryCommand}`,
@@ -490,7 +494,7 @@ export async function executeOrderCancel(
   const retryHint = `Check live status with 'order status ${opts.orderId} --chain ${opts.chain}', and retry cancel with the same order_id if still open.`;
   const outcome = await callOrderWithInvertedOutcome(invoker, {
     operation: opts.operation,
-    args: { path: { chain: opts.chain, order_id: opts.orderId } },
+    args: { path: { ...orderRoute(opts.chain).path, order_id: opts.orderId } },
     context: { chain: opts.chain, order_id: opts.orderId },
     thrownNextStep: `Cancel outcome is UNKNOWN. ${retryHint}`,
     serverUnknownNextStep: () => `Cancel outcome is UNKNOWN. ${retryHint}`,

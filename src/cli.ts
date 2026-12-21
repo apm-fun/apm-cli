@@ -54,10 +54,15 @@ Usage:
   apm-fun task positions <id>
   apm-fun task performance <id>
 
-  apm-fun order buy --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
-  apm-fun order sell --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
-  apm-fun order cancel <order_id> --chain <solana|bsc|robinhood>
-  apm-fun order status <order_id> --chain <solana|bsc|robinhood>
+  apm-fun order buy --chain <solana|bsc|robinhood|hyperliquid> --json <@file|-|inline> [--request-id <id>]
+  apm-fun order sell --chain <solana|bsc|robinhood|hyperliquid> --json <@file|-|inline> [--request-id <id>]
+  apm-fun order cancel <order_id> --chain <solana|bsc|robinhood|hyperliquid>
+  apm-fun order status <order_id> --chain <solana|bsc|robinhood|hyperliquid>
+
+Hyperliquid: inspect with apm-fun schema <op>, then use apm-fun call <op> [--json ...]
+  Account: getPerpAccount, openPerpAccount, getPerpOverview
+  Funding: getPerpFunding, createPerpDeposit, getPerpDeposit, createPerpWithdrawal, getPerpWithdrawal
+  Leverage and copy records: updateHLLeverage, listPerpCopyRecords
 
 Exit codes:
   0  Success
