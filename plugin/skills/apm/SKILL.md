@@ -1,7 +1,7 @@
 ---
 name: apm
 description: Configure and manage 24/7 on-chain trading strategy tasks (wallet copy, snipe, X/Pump callouts) on solana, bsc, and robinhood, inspect task trades/orders/positions/performance, and place or cancel spot orders on APM via @apm-fun/cli. Use when automating on-chain trading, setting up copy trading or sniping, checking strategy performance, or trading tokens on APM.
-version: 0.1.0
+version: 0.1.1
 metadata:
   openclaw:
     requires:
@@ -12,7 +12,7 @@ metadata:
 
 # APM
 
-Always run CLI commands as `npx -y @apm-fun/cli@0.1.0 ...` (never assume a global binary). Never set `APM_MCP_URL` or read `~/.config/apm-fun/credentials.json`.
+Always run CLI commands as `npx -y @apm-fun/cli@0.1.1 ...` (never assume a global binary). Never set `APM_MCP_URL` or read `~/.config/apm-fun/credentials.json`.
 
 ## Rules
 
@@ -25,23 +25,23 @@ Always run CLI commands as `npx -y @apm-fun/cli@0.1.0 ...` (never assume a globa
 
 ## Workflow
 
-1. Auth & wallets: `npx -y @apm-fun/cli@0.1.0 status`, `npx -y @apm-fun/cli@0.1.0 call listWallets`.
-2. Template: `npx -y @apm-fun/cli@0.1.0 task example --chain <solana|bsc|robinhood> --kind <wallet_copy|snipe|x_callout|pump_callout>` — returns an envelope; take one example's `request` object as the draft.
-3. Edit & check drafts: `npx -y @apm-fun/cli@0.1.0 task validate --json @draft.json`.
-4. Create paused (`enabled: false`): `npx -y @apm-fun/cli@0.1.0 task create --json @draft.json` (prints `idempotency_key` for safe retries).
-5. Recap & confirm, read ETag via `task get <id>`, then start: `npx -y @apm-fun/cli@0.1.0 task resume <id> --if-match "<etag>"`.
+1. Auth & wallets: `npx -y @apm-fun/cli@0.1.1 status`, `npx -y @apm-fun/cli@0.1.1 call listWallets`.
+2. Template: `npx -y @apm-fun/cli@0.1.1 task example --chain <solana|bsc|robinhood> --kind <wallet_copy|snipe|x_callout|pump_callout>` — returns an envelope; take one example's `request` object as the draft.
+3. Edit & check drafts: `npx -y @apm-fun/cli@0.1.1 task validate --json @draft.json`.
+4. Create paused (`enabled: false`): `npx -y @apm-fun/cli@0.1.1 task create --json @draft.json` (prints `idempotency_key` for safe retries).
+5. Recap & confirm, read ETag via `task get <id>`, then start: `npx -y @apm-fun/cli@0.1.1 task resume <id> --if-match "<etag>"`.
 
 ## Commands
 
-- Auth: `npx -y @apm-fun/cli@0.1.0 login [--headless]` | `status` | `logout`
-- Generic: `npx -y @apm-fun/cli@0.1.0 ops [keyword]` | `schema <op>` | `call <op> --json <@file|-|inline>`
-- Tasks: `npx -y @apm-fun/cli@0.1.0 task example|validate|create|get|list|patch|patch-many|pause-many|resume-many|swap-wallet|pause|resume|delete|trades|orders|positions|performance`
-- Orders: `npx -y @apm-fun/cli@0.1.0 order buy|sell|cancel|status --chain <solana|bsc|robinhood>`
+- Auth: `npx -y @apm-fun/cli@0.1.1 login [--headless]` | `status` | `logout`
+- Generic: `npx -y @apm-fun/cli@0.1.1 ops [keyword]` | `schema <op>` | `call <op> --json <@file|-|inline>`
+- Tasks: `npx -y @apm-fun/cli@0.1.1 task example|validate|create|get|list|patch|patch-many|pause-many|resume-many|swap-wallet|pause|resume|delete|trades|orders|positions|performance`
+- Orders: `npx -y @apm-fun/cli@0.1.1 order buy|sell|cancel|status --chain <solana|bsc|robinhood>`
 
 ## Exceptions
 
-- **FOMO-handle copy trading**: Use `createCopyTradeConfig` (`npx -y @apm-fun/cli@0.1.0 schema createCopyTradeConfig`); generic tasks reject `fomo_handle`.
-- **Standalone auto-sell**: Use `*AutoSellTask` tools (`npx -y @apm-fun/cli@0.1.0 ops AutoSellTask`).
+- **FOMO-handle copy trading**: Use `createCopyTradeConfig` (`npx -y @apm-fun/cli@0.1.1 schema createCopyTradeConfig`); generic tasks reject `fomo_handle`.
+- **Standalone auto-sell**: Use `*AutoSellTask` tools (`npx -y @apm-fun/cli@0.1.1 ops AutoSellTask`).
 
 ## References
 

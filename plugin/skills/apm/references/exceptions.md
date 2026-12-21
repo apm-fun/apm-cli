@@ -10,8 +10,8 @@ Generic StrategyTask endpoints reject creating or modifying `fomo_handle` becaus
 
 Inspect its live schema and invoke via `call`:
 ```bash
-npx -y @apm-fun/cli@0.1.0 schema createCopyTradeConfig
-npx -y @apm-fun/cli@0.1.0 call createCopyTradeConfig --json @copy-fomo.json
+npx -y @apm-fun/cli@0.1.1 schema createCopyTradeConfig
+npx -y @apm-fun/cli@0.1.1 call createCopyTradeConfig --json @copy-fomo.json
 ```
 
 Apply the same confirmation rule (recap chain, wallet, target FOMO handle, amounts, and slippage before executing).
@@ -22,9 +22,9 @@ Standalone auto-sell rules are independent resources (`/v1/auto-sell-tasks`), no
 
 Discover and inspect the `*AutoSellTask` tools on demand:
 ```bash
-npx -y @apm-fun/cli@0.1.0 ops AutoSellTask
-npx -y @apm-fun/cli@0.1.0 schema createAutoSellTask
-npx -y @apm-fun/cli@0.1.0 call createAutoSellTask --json @autosell.json
+npx -y @apm-fun/cli@0.1.1 ops AutoSellTask
+npx -y @apm-fun/cli@0.1.1 schema createAutoSellTask
+npx -y @apm-fun/cli@0.1.1 call createAutoSellTask --json @autosell.json
 ```
 
 Recap chain, wallet, token/conditions, and trigger thresholds before creating, updating, or deleting an auto-sell task.

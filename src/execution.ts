@@ -465,17 +465,22 @@ export async function executeOrderPlace(
   });
   if (outcome.output) return outcome.output;
 
-  await safeRecord("submitted", { order_id: outcome.orderId });
-  return {
-    exitCode: 0,
-    data: {
-      request_id: opts.requestId,
-      chain: opts.chain,
-      side: opts.side,
-      ...(outcome.orderId ? { order_id: outcome.orderId } : {}),
-      result: outcome.payload,
-    },
+  const summary = {
+    request_id: opts.requestId,
+    chain: opts.chain,
+    side: opts.side,
+    ...(outcome.orderId ? { order_id: outcome.orderId } : {}),
   };
+  // A 2xx answer whose order status is "failed" is a refusal with nothing executed, not a placed order.
+  const placed = (outcome.envelope?.response as { data?: { status?: unknown; error_code?: unknown } } | undefined)?.data;
+  if (placed?.status === "failed") {
+    const errorCode = typeof placed.error_code === "string" ? placed.error_code : "ORDER_FAILED";
+    await safeRecord("rejected", { order_id: outcome.orderId, error: errorCode });
+    return { exitCode: 1, data: { ...summary, error: errorCode, result: outcome.payload } };
+  }
+
+  await safeRecord("submitted", { order_id: outcome.orderId });
+  return { exitCode: 0, data: { ...summary, result: outcome.payload } };
 }
 
 export async function executeOrderCancel(

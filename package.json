@@ -1,6 +1,6 @@
 {
   "name": "@apm-fun/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Thin MCP CLI and Agent Skill for APM on-chain strategy tasks and spot orders.",
   "license": "MIT",
   "type": "module",

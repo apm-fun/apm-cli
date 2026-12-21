@@ -3,7 +3,7 @@
   "name": "io.github.apm-fun/apm",
   "title": "APM",
   "description": "24/7 on-chain copy trading, sniping and spot orders on Solana, BSC and Robinhood Chain.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://apm.fun",
   "repository": {
     "url": "https://github.com/apm-fun/apm-cli",
