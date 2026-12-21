@@ -334,7 +334,41 @@ describe("alias contract against test/fixtures/server-tool-shapes.json (via real
       argv: ["order", "status", "ord-1", "--chain", "solana"],
       expectedOp: "getCellOrderStatus",
     },
+    {
+      label: "Hyperliquid perp market long",
+      argv: [
+        "order", "buy", "--chain", "hyperliquid", "--json",
+        '{"wallet":"0x1111111111111111111111111111111111111111","market":"perp","coin":"BTC","kind":"market","notional_usd":"100","leverage":2,"margin_mode":"isolated"}',
+      ],
+      expectedOp: "placeHLOrder",
+    },
+    {
+      label: "Hyperliquid spot sell with --request-id",
+      argv: [
+        "order", "sell", "--chain", "hyperliquid", "--request-id", "req-hl-sell", "--json",
+        '{"wallet":"0x1111111111111111111111111111111111111111","market":"spot","coin":"PURR/USDC","size":"20"}',
+      ],
+      expectedOp: "placeHLOrder",
+    },
+    {
+      label: "Hyperliquid cancel",
+      argv: ["order", "cancel", "ord-hl", "--chain", "hyperliquid"],
+      expectedOp: "cancelHLOrder",
+    },
+    {
+      label: "Hyperliquid status",
+      argv: ["order", "status", "ord-hl", "--chain", "hyperliquid"],
+      expectedOp: "getHLOrderStatus",
+    },
   ];
+
+  it("passes unknown chains to the Cell gateway for validation", async () => {
+    const cmd = await parseCliArgs(["order", "status", "ord-1", "--chain", "other"]);
+    expect(await recordRealExecution(cmd)).toEqual({
+      operation: "getCellOrderStatus",
+      args: { path: { chain: "other", order_id: "ord-1" } },
+    });
+  });
 
   it("covers every operation in server-tool-shapes.json", () => {
     const testedOps = new Set(cases.map((c) => c.expectedOp));

@@ -1,5 +1,5 @@
 {
   "name": "apm-fun",
-  "version": "0.1.1",
-  "description": "APM Agent Skill for 24/7 on-chain strategy tasks, copy trading, sniping, and spot orders via @apm-fun/cli."
+  "version": "0.2.0",
+  "description": "APM Agent Skill for 24/7 on-chain strategy tasks, copy trading, sniping, spot orders and Hyperliquid perps via @apm-fun/cli."
 }

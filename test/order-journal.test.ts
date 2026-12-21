@@ -94,8 +94,40 @@ describe("order journal and inverted unknown-outcome classification", () => {
     }
   });
 
+  it("keeps the HL order id and original request for recovery after a 502", async () => {
+    const configDir = await makeTempDir();
+    const body = {
+      wallet: "0x1111111111111111111111111111111111111111", market: "perp", coin: "BTC", close_percent: 100,
+    };
+    const cmd = await parseCliArgs([
+      "order", "sell", "--chain", "hyperliquid", "--request-id", "req-hl", "--json", JSON.stringify(body),
+    ]);
+    if (cmd.kind !== "order_place") throw new Error("Expected an order");
+    const callTool = vi.fn(async () => ({
+      isError: true,
+      structuredContent: {
+        status: 502,
+        response: { error: { code: "DELIVERY_OUTCOME_UNKNOWN", order_id: "ord-hl" } },
+      },
+    }));
+    const out = await executeOrderPlace({ listTools: vi.fn(), callTool }, { ...cmd, configDir });
+    const params = { ...body, side: "sell", request_id: "req-hl" };
+    expect(callTool).toHaveBeenCalledWith("placeHLOrder", { body: params });
+    expect(out.exitCode).toBe(2);
+    expect(out.data).toMatchObject({
+      status: "outcome_unknown",
+      order_id: "ord-hl",
+      next_step: expect.stringContaining("order status ord-hl --chain hyperliquid"),
+      retry_command: expect.stringContaining(`order sell --chain hyperliquid --request-id req-hl --json '${JSON.stringify(params)}'`),
+    });
+    expect(await readOrderJournal(configDir)).toMatchObject([
+      { chain: "hyperliquid", status: "pending", request_id: "req-hl", params },
+      { chain: "hyperliquid", status: "outcome_unknown", request_id: "req-hl", order_id: "ord-hl" },
+    ]);
+  });
+
   it("treats a 2xx answer with order status failed as a refusal on every chain (exit 1, journal rejected)", async () => {
-    for (const chain of ["solana", "bsc", "robinhood"]) {
+    for (const chain of ["solana", "bsc", "robinhood", "hyperliquid"]) {
       const configDir = await makeTempDir();
       const cmd = await parseCliArgs([
         "order", "buy", "--chain", chain, "--request-id", `req-${chain}`, "--json", '{"wallet":"w","token":"t","amount":"0.1"}',

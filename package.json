@@ -1,7 +1,7 @@
 {
   "name": "@apm-fun/cli",
-  "version": "0.1.1",
-  "description": "Thin MCP CLI and Agent Skill for APM on-chain strategy tasks and spot orders.",
+  "version": "0.2.0",
+  "description": "Thin MCP CLI and Agent Skill for APM on-chain strategy tasks, spot orders and Hyperliquid perps.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -32,6 +32,8 @@
     "agent-skill",
     "solana",
     "bsc",
+    "hyperliquid",
+    "perps",
     "copy-trading",
     "crypto-trading"
   ],

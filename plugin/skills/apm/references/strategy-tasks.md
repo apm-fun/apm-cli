@@ -1,31 +1,31 @@
 # Strategy Tasks Reference
 
-Supported chains: `solana`, `bsc`, `robinhood`.
-Example kinds: `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, `fomo_callout`.
+Supported chains: `solana`, `bsc`, `robinhood` and `hyperliquid` (copy tasks only).
+Example kinds for the first three chains: `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, `fomo_callout`.
 
-## Create and Start (Two-Step Safety)
+## Create and Start on Solana, BSC and Robinhood
 
 1. Get a server-maintained template via `listStrategyTaskExamples` (always `enabled: false`):
    ```bash
-   npx -y @apm-fun/cli@0.1.1 task example --chain solana --kind wallet_copy
+   npx -y @apm-fun/cli@0.2.0 task example --chain solana --kind wallet_copy
    ```
    `task example` returns an envelope (`{ status, headers, response }`); take one example's `request` object as your draft JSON.
 2. Check available wallets so the user chooses which wallet funds the task:
    ```bash
-   npx -y @apm-fun/cli@0.1.1 call listWallets
+   npx -y @apm-fun/cli@0.2.0 call listWallets
    ```
 3. Optional pre-flight check via `validateStrategyTask` (no DB write, no Kafka event):
    ```bash
-   npx -y @apm-fun/cli@0.1.1 task validate --json @draft.json
+   npx -y @apm-fun/cli@0.2.0 task validate --json @draft.json
    ```
 4. Create the task via `createStrategyTask` (always created paused; prints `idempotency_key`, or pass `--idempotency-key <key>` when retrying):
    ```bash
-   npx -y @apm-fun/cli@0.1.1 task create --json @draft.json
+   npx -y @apm-fun/cli@0.2.0 task create --json @draft.json
    ```
 5. Read the current ETag (`headers.etag`), recap chain, wallet, target/signal, amounts, slippage, and risk limits, and only after explicit confirmation start it:
    ```bash
-   npx -y @apm-fun/cli@0.1.1 task get <task_id>
-   npx -y @apm-fun/cli@0.1.1 task resume <task_id> --if-match "<etag>"
+   npx -y @apm-fun/cli@0.2.0 task get <task_id>
+   npx -y @apm-fun/cli@0.2.0 task resume <task_id> --if-match "<etag>"
    ```
 
 ## fomo.family Callouts (`fomo_callout`)
@@ -40,15 +40,71 @@ Example kinds: `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, `fomo_callou
 
 This is not FOMO-handle copy trading (copying a FOMO user's own trades), which uses `createCopyTradeConfig` (see [exceptions](exceptions.md)).
 
+## Hyperliquid copy tasks
+
+Hyperliquid tasks do not support sharing, templates, backtests or cross-chain strategies.
+
+Use the same StrategyTask tools. There is no `task example --chain hyperliquid`. Start with this trimmed task spec. Set `wallet_id` to the `account_id` and `address` to the `address` from `getPerpAccount`, and replace the leader addresses. Use exactly one [HL account](hyperliquid.md) wallet, one strategy, one entry, one `wallet_trade` trigger with `side: "buy"` and leader 0x addresses in `targets`, and only `copy` in `do`.
+
+```json
+{
+  "schema": "apm.task/2",
+  "name": "HL perp copy",
+  "chain": "hyperliquid",
+  "market_type": "perp",
+  "signal_venue": "hyperliquid",
+  "exec_venue": "hyperliquid",
+  "mode": "live",
+  "enabled": false,
+  "exec": {},
+  "wallets": [{"wallet_id": "hl_w_01", "address": "0x1111111111111111111111111111111111111111"}],
+  "strategies": [{
+    "id": "s1",
+    "entries": [{
+      "id": "copy_perp",
+      "on": [{"kind": "wallet_trade", "side": "buy", "targets": ["0x2222222222222222222222222222222222222222"]}],
+      "do": {
+        "copy": {
+          "sizing": {"mode": "equity_ratio", "budget_usd": "2000"},
+          "price_protection_pct": "1.5",
+          "slippage_pct": "0.5"
+        }
+      }
+    }]
+  }]
+}
+```
+
+Set `market_type` to `perp` or `spot`. Require `price_protection_pct`, `slippage_pct` and one `sizing` object in `do.copy`:
+
+- `{"mode":"equity_ratio","budget_usd":"2000"}` (minimum budget 10 USD)
+- `{"mode":"fixed_multiple","multiple_pct":"50"}`
+- `{"mode":"fixed_notional","notional_usd":"100"}`
+
+Optional `do.copy` settings:
+
+- `existing_positions` (`only_new|sync_now`), `open_limit_wait_sec` (0–300) and `on_leader_removed` (`close|keep_manual`).
+- Perps only: `reverse`, either `leverage_max` or `leverage_fixed` (1–100), and `margin_mode` (`cross|isolated`). Manual orders and copy tasks share leverage and margin mode per account and coin.
+- `caps` (`per_token_usd`, `task_usd` of at least 10, `wallet_usd`), `take_profit_pct`, `stop_loss_pct` and `drawdown_stop` (`amount_usd`, `close`).
+- Spot only: `follow_transfer_out`.
+
+Put the spec above under the top-level `spec` key in `draft.json`. Use `copytrade:read`, `copytrade:write` or `copytrade:delete` as appropriate.
+
+1. **Always run `npx -y @apm-fun/cli@0.2.0 task validate --json @draft.json` first.** Check `response.data.valid` even on exit 0. The server decides which fields it accepts. If rejected, show the issues and stop. Never substitute another chain.
+2. Recap the account, market, leaders, sizing, leverage mode, margin mode, reverse, caps, price protection and slippage. Get confirmation, then create paused with `npx -y @apm-fun/cli@0.2.0 task create --json @draft.json`.
+3. Read `task get <task_id>`, confirm the live settings again and run `npx -y @apm-fun/cli@0.2.0 task resume <task_id> --if-match "<etag>"` only after approval.
+
+For existing tasks use the patch, pause, resume and delete commands below, or select `--chain hyperliquid` for batch previews. `patch-many` uses the same draft validation, so check `invalid` for rejected tasks. Read execution records with `npx -y @apm-fun/cli@0.2.0 call listPerpCopyRecords --json '{"path":{"task_id":"<task_id>"}}'`.
+
 ## Safe Patching and State Transitions (`--if-match`)
 
 `patch`, `pause`, `resume`, and `delete` all require `--if-match <etag>` from `task get` and never re-read automatically:
 
 ```bash
-npx -y @apm-fun/cli@0.1.1 task get <task_id>
-npx -y @apm-fun/cli@0.1.1 task patch <task_id> --if-match "<etag>" --json '{"name":"Updated Name"}'
-npx -y @apm-fun/cli@0.1.1 task pause <task_id> --if-match "<etag>"
-npx -y @apm-fun/cli@0.1.1 task delete <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.2.0 task get <task_id>
+npx -y @apm-fun/cli@0.2.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Updated Name"}'
+npx -y @apm-fun/cli@0.2.0 task pause <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.2.0 task delete <task_id> --if-match "<etag>"
 ```
 
 - Send **only the changed fields** to `task patch` (`updateStrategyTask`; RFC 7386 Merge Patch; `null` removes a field).
@@ -59,16 +115,16 @@ npx -y @apm-fun/cli@0.1.1 task delete <task_id> --if-match "<etag>"
 ## Change, Pause or Resume Many Tasks (`patch-many`, `pause-many`, `resume-many`)
 
 ```bash
-npx -y @apm-fun/cli@0.1.1 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.1.1 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.1.1 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.2.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.2.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.2.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
 ```
 
 `--set` takes a dotted path inside the task spec (as `task get` shows it, array positions as numbers) and a value: JSON when it parses, text otherwise. Repeat `--set` to change several fields at once.
 
 ```bash
-npx -y @apm-fun/cli@0.1.1 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
-npx -y @apm-fun/cli@0.1.1 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
+npx -y @apm-fun/cli@0.2.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
+npx -y @apm-fun/cli@0.2.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
 ```
 
 1. Run **without `--apply`** first. Nothing changes. `tasks` shows `before` and `after` for every field of every affected task; `skipped` lists tasks that already have the values or do not have that path; `invalid` lists tasks the server would reject, with the reason.
@@ -79,11 +135,11 @@ npx -y @apm-fun/cli@0.1.1 task patch-many --chain solana --set strategies.0.entr
 
 ## Change the Execution Wallet on Many Tasks (`task swap-wallet`)
 
-Replaces execution wallet `--from` with `--to` on every task that uses it (all task kinds, including tasks created on the web or through the legacy copy-trade and sniper configs). `--to` must be one of the user's custodial wallets on the same chain; EVM wallets exist once per EVM chain.
+For custodial wallets, this replaces execution wallet `--from` with `--to` on every task that uses it (all task kinds, including tasks created on the web or through the legacy copy-trade and sniper configs). `--to` must be one of the user's custodial wallets on the same chain; EVM wallets exist once per EVM chain. HL copy tasks use the HL account wallet. Do not substitute a custodial wallet for it.
 
 ```bash
-npx -y @apm-fun/cli@0.1.1 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
-npx -y @apm-fun/cli@0.1.1 task swap-wallet --from <old_address> --to <new_address> --apply
+npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
+npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> --apply
 ```
 
 1. Run it **without `--apply`** first. It changes nothing and lists each affected task with `running`, `open_positions`, `wallets_before` and `wallets_after`.
@@ -97,11 +153,11 @@ npx -y @apm-fun/cli@0.1.1 task swap-wallet --from <old_address> --to <new_addres
 ## List and Inspect Results
 
 ```bash
-npx -y @apm-fun/cli@0.1.1 task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
-npx -y @apm-fun/cli@0.1.1 task trades <task_id> [--page <n>] [--limit <n>] [--outcome <success|failed|filtered>] [--since <rfc3339>]
-npx -y @apm-fun/cli@0.1.1 task orders <task_id> [--limit <n>] [--cursor <c>]
-npx -y @apm-fun/cli@0.1.1 task positions <task_id>
-npx -y @apm-fun/cli@0.1.1 task performance <task_id>
+npx -y @apm-fun/cli@0.2.0 task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
+npx -y @apm-fun/cli@0.2.0 task trades <task_id> [--page <n>] [--limit <n>] [--outcome <success|failed|filtered>] [--since <rfc3339>]
+npx -y @apm-fun/cli@0.2.0 task orders <task_id> [--limit <n>] [--cursor <c>]
+npx -y @apm-fun/cli@0.2.0 task positions <task_id>
+npx -y @apm-fun/cli@0.2.0 task performance <task_id>
 ```
 
 `task list` prints a short summary per task (`task_id`, `name`, `chain`, `status`, `version`, `run_state`, `run_reason`, `labels`, `updated_at`) plus `next_cursor`. Read one task's full spec and ETag with `task get <task_id>`; use `task list --full` only when you need every spec at once.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "apm-fun",
-  "description": "Official APM plugin marketplace for 24/7 on-chain strategy tasks and spot orders.",
+  "description": "Official APM plugin marketplace for 24/7 on-chain strategy tasks, spot orders and Hyperliquid perps.",
   "owner": {
     "name": "APM",
     "url": "https://apm.fun"
@@ -9,8 +9,8 @@
   "plugins": [
     {
       "name": "apm-fun",
-      "description": "APM Agent Skill for configuring 24/7 on-chain strategy tasks, inspecting results, and placing spot orders via @apm-fun/cli.",
-      "version": "0.1.1",
+      "description": "APM Agent Skill for configuring 24/7 on-chain strategy tasks, inspecting results, and trading spot and Hyperliquid perps via @apm-fun/cli.",
+      "version": "0.2.0",
       "author": {
         "name": "APM",
         "url": "https://apm.fun"
