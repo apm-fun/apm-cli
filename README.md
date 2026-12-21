@@ -2,7 +2,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-**APM** ([apm.fun](https://apm.fun)) is an on-chain trading automation platform where strategy tasks (`wallet_copy`, `snipe`, `x_callout`, `pump_callout`, and standalone auto-sell) run 24/7 on APM servers across `solana`, `bsc`, and `robinhood`, alongside manual spot order execution.
+**APM** ([apm.fun](https://apm.fun)) is an on-chain trading automation platform where strategy tasks (`wallet_copy`, `snipe`, `x_callout`, `pump_callout`, `fomo_callout`, and standalone auto-sell) run 24/7 on APM servers across `solana`, `bsc`, and `robinhood`, alongside manual spot order execution.
 
 `@apm-fun/cli` (`apm-fun`) is a thin MCP client for `https://api.apm.fun/mcp` paired with an Agent Skill (`plugin/skills/apm`) and Claude Code plugin manifest (`plugin/`). Tool schemas and examples are fetched on demand from the server so AI agents keep context compact.
 

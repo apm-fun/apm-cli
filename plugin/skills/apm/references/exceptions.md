@@ -1,12 +1,12 @@
 # Exceptions Reference
 
-Default to StrategyTask tools for all standard `wallet_copy`, `snipe`, `x_callout`, and `pump_callout` workflows across `solana`, `bsc`, and `robinhood`. Only use the two exceptions below when specifically needed.
+Default to StrategyTask tools for all standard `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, and `fomo_callout` workflows across `solana`, `bsc`, and `robinhood`. Only use the two exceptions below when specifically needed.
 
 Note: Raw `call <operation>` passes the full MCP tool argument object (`{ path, query, headers, body }`). Always inspect `schema <operation>` first. Never call `placeCellOrder` directly via `call` — always use `order buy|sell`.
 
 ## 1. Copy Trade by FOMO Handle
 
-Generic StrategyTask endpoints reject creating or modifying `fomo_handle` because FOMO handle binding verification runs on the legacy copy-trade endpoint.
+This copies a FOMO user's own trades; following their fomo.family thesis callouts is a `fomo_callout` strategy task. Generic StrategyTask endpoints reject creating or modifying `fomo_handle` because FOMO handle binding verification runs on the legacy copy-trade endpoint.
 
 Inspect its live schema and invoke via `call`:
 ```bash

@@ -252,6 +252,11 @@ describe("alias contract against test/fixtures/server-tool-shapes.json (via real
       expectedOp: "listStrategyTaskExamples",
     },
     {
+      label: "task example (--kind fomo_callout)",
+      argv: ["task", "example", "--chain", "bsc", "--kind", "fomo_callout"],
+      expectedOp: "listStrategyTaskExamples",
+    },
+    {
       label: "task trades (no flags)",
       argv: ["task", "trades", "task-1"],
       expectedOp: "listStrategyTaskTrades",
