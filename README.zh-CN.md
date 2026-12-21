@@ -103,7 +103,7 @@ npx -y @apm-fun/cli@0.2.0 task versions <id>
 npx -y @apm-fun/cli@0.2.0 task version <id> <spec_hash>
 ```
 
-- 从 `--ids <id,id>`、`--label <标签>`、`--group <组编号>`、`--all` 中选一个，可加 `--chain`。只有显式编号能查询已删除任务。其余选择器先分页列出任务。每批最多 2,000 个编号，调用一次收益接口，消耗一次分析额度。合计覆盖所有批次，合并排序后才取 `--limit` 条，省略时显示所有成交任务。
+- 从 `--ids <id,id>`、`--label <标签>`、`--group <组编号>`、`--all` 中选一个，可加 `--chain`。只有显式编号能查询已删除任务。只有 `--label` 和 `--all` 会先分页列出任务。`--group` 由服务端一次查询当前成员和最近移出组的成员。每批最多 2,000 个编号，调用一次收益接口，消耗一次分析额度。合计覆盖所有批次，合并排序后才取 `--limit` 条，省略时显示所有成交任务。
 - 按 `columns` 解读每行。查看 `batches` 和 `degraded`。某批某条链的 `analytics_available` 为假时，该部分缺少收益行。`fees_available` 为假时，保留收益行，费用未知。费用单列。
 - `--window` 接受 `1d`、`7d`（默认）、`30d`，按 UTC 自然日统计。窗口内已实现盈亏按累计平均成本计算，只包含已卖出的部分，不含持仓价值变化。默认按累计盈亏绝对值从大到小排序。
 - `task list` 摘要显示版本号 `version` 和可用的配置哈希 `spec_hash`。`task versions` 列出最近记录的不同配置。若信号记录的 `decision.spec_hash` 与当前配置不同，用信号里的哈希运行 `task version`。查不到时不要用当前配置替代。详见[七套操作配方](plugin/skills/apm/references/recipes.md)。

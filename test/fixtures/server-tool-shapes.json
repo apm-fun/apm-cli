@@ -807,14 +807,14 @@
        "type": "string"
       },
       "limit": {
-       "description": "Maximum rows after sorting. Defaults to 100 for core and 50 for full.",
+       "description": "Maximum rows after sorting. Defaults to 100 for core and 30 for full.",
        "maximum": 2000,
        "minimum": 1,
        "type": "integer"
       },
       "sort": {
        "default": "pnl_abs_desc",
-       "description": "Sort by lifetime PnL, window realized PnL or average native buy tip. Nulls last, ties by task ID.",
+       "description": "Sort by lifetime PnL, window realized PnL or average native buy tip (native units differ by chain, so pass chain with it). Nulls last, ties by task ID.",
        "enum": [
         "pnl_abs_desc",
         "pnl_desc",

@@ -82,13 +82,12 @@ export async function callOk(
   }
 }
 
-export async function listAllTasks(invoker: McpInvoker, operation: string, sleep: Sleep, label?: string, groupId?: string): Promise<TaskRow[]> {
+export async function listAllTasks(invoker: McpInvoker, operation: string, sleep: Sleep, label?: string): Promise<TaskRow[]> {
   const tasks: TaskRow[] = [];
   let cursor: string | undefined;
   do {
     const query: Record<string, unknown> = { limit: 100 };
     if (label) query.label = label;
-    if (groupId) query.group_id = groupId;
     if (cursor) query.cursor = cursor;
     const { response } = await callOk(invoker, operation, { query }, sleep);
     if (!Array.isArray(response?.data)) throw new StepError("Invalid task list response", response, false);

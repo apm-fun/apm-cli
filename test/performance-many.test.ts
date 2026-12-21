@@ -83,11 +83,32 @@ describe("task performance-many", () => {
     expect(result.data).toMatchObject({ batches: 2, returned: 2001, truncated: false, summary: { matched_tasks: 2001 } });
   });
 
-  it.each([["--label", "label"], ["--group", "group_id"]])("lists by %s and reports unavailable fees alone", async (flag, key) => {
-    const result = await run([flag, "x"], op => op === MCP_OPS.taskList
+  it("lists by label and reports unavailable fees alone", async () => {
+    const result = await run(["--label", "x"], op => op === MCP_OPS.taskList
       ? ok([{ task_id: "a", chain: "solana" }]) : ok(page([row("a", 3)], { fees_available: { solana: false } })));
-    expect(result.calls[0]).toEqual([MCP_OPS.taskList, { query: { limit: 100, [key]: "x" } }]);
+    expect(result.calls[0]).toEqual([MCP_OPS.taskList, { query: { limit: 100, label: "x" } }]);
     expect(result.data).toMatchObject({ degraded: true, returned: 1, fees_available: { solana: false } });
+  });
+
+  it("queries the group once so recently removed members are included", async () => {
+    const rows = [row("current", 5), row("removed", -3)];
+    const result = await run(["--group", "grp_a"], (op, { body }) => {
+      if (op === MCP_OPS.taskList) return ok([{ task_id: "current", chain: "solana" }]);
+      return ok(page(body.group_id ? rows : rows.slice(0, 1)));
+    });
+    expect(result.calls).toEqual([[MCP_OPS.taskPerformanceMany, {
+      body: { group_id: "grp_a", fields: "core", limit: 2000 },
+    }]]);
+    expect(result.data).toMatchObject({ batches: 1, rows, summary: { matched_tasks: 2, traded_tasks: 2 } });
+  });
+
+  it("passes chain and window directly to group expansion even when no members match", async () => {
+    const result = await run(["--group", "grp_a", "--chain", "bsc", "--window", "30d"], () =>
+      ok(page([], { analytics_available: {}, fees_available: {} })));
+    expect(result.calls).toEqual([[MCP_OPS.taskPerformanceMany, {
+      body: { group_id: "grp_a", chain: "bsc", window: "30d", fields: "core", limit: 2000 },
+    }]]);
+    expect(result.data).toMatchObject({ batches: 1, returned: 0, degraded: false });
   });
 
   it("returns the gateway's empty summary without sending an empty ID array", async () => {

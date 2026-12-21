@@ -17,13 +17,15 @@ interface PerformancePage {
 }
 
 async function batches(invoker: McpInvoker, { selector, chain }: PerformanceQuery) {
+  // Only the server's group selector includes recently removed members.
+  if ("group_id" in selector) return [selector];
+
   // Explicit IDs can refer to deleted tasks, which never appear in the task list.
   let ids: string[];
   if ("task_ids" in selector) {
     ids = selector.task_ids;
   } else {
-    const tasks = await listAllTasks(invoker, MCP_OPS.taskList, realSleep,
-      "label" in selector ? selector.label : undefined, "group_id" in selector ? selector.group_id : undefined);
+    const tasks = await listAllTasks(invoker, MCP_OPS.taskList, realSleep, "label" in selector ? selector.label : undefined);
     ids = [...new Set(tasks.filter(task => !chain || task.chain === chain).map(task => task.task_id))];
     // The gateway supplies the empty summary and columns. An empty task_ids array is invalid.
     if (!ids.length) return [selector];

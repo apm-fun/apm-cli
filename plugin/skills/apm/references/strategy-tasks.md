@@ -113,7 +113,7 @@ npx -y @apm-fun/cli@0.2.0 task version <id> <spec_hash>
 
 ### Compare tasks
 
-Choose one selector. `--ids` deduplicates explicit IDs, including deleted tasks. The other selectors discover IDs through the task list. Each `queryStrategyTaskPerformance` read requests up to 2,000 core rows for one analytics charge. Read rows using `columns`. Only tasks with fills appear. Check `batches`, `degraded`, `analytics_available` and `fees_available`. Missing analytics omit rows for the affected chain and batch. Missing fees leave rows with null fees. Mark incomplete totals.
+Choose one selector. `--ids` deduplicates explicit IDs, including deleted tasks. Only `--label` and `--all` page through the task list. For `--group`, the server includes current and recently removed members in one query. Each `queryStrategyTaskPerformance` read requests up to 2,000 core rows for one analytics charge. Read rows using `columns`. Only tasks with fills appear. Check `batches`, `degraded`, `analytics_available` and `fees_available`. Missing analytics omit rows for the affected chain and batch. Missing fees leave rows with null fees. Mark incomplete totals.
 
 The default window is seven UTC calendar days including today. Window realized PnL uses lifetime average cost and excludes changes in open holdings. Report fees separately. The CLI combines disjoint batch summaries before the display limit. Omit `--limit` for all rows. Use `pnl_abs_desc` (default), `pnl_desc`, `pnl_asc`, `window_realized_desc`, `window_realized_asc` or `avg_buy_tip_desc`. Compare native tips within a chain.
 
