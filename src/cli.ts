@@ -21,6 +21,7 @@ import {
 } from "./execution.js";
 import { withFileLock } from "./lock.js";
 import { executeTaskSwapWallet } from "./swapWallet.js";
+import { executePerformanceMany } from "./performanceMany.js";
 import { executeTaskMany } from "./taskMany.js";
 import { createMcpClient } from "./mcp.js";
 import { loginWithOAuth, revokeTokenBestEffort } from "./oauth.js";
@@ -36,7 +37,7 @@ Usage:
   apm-fun schema <operation> [--refresh]
   apm-fun call <operation> [--json <@file|-|inline>]
 
-  apm-fun task example [--chain <solana|bsc|robinhood>] [--kind <wallet_copy|snipe|x_callout|pump_callout>]
+  apm-fun task example [--chain <solana|bsc|robinhood>] [--kind <wallet_copy|snipe|x_callout|pump_callout|fomo_callout>]
   apm-fun task validate --json <@file|-|inline>
   apm-fun task create --json <@file|-|inline> [--idempotency-key <key>]
   apm-fun task get <id>
@@ -53,6 +54,10 @@ Usage:
   apm-fun task orders <id> [--limit <n>] [--cursor <c>]
   apm-fun task positions <id>
   apm-fun task performance <id>
+  apm-fun task performance-many (--ids <id,id> | --label <label> | --group <id> | --all) [--chain <chain>] [--window <1d|7d|30d>] [--sort <sort>] [--limit <n>]
+    --sort: pnl_abs_desc (default), pnl_desc, pnl_asc, window_realized_desc, window_realized_asc, avg_buy_tip_desc
+  apm-fun task versions <id>
+  apm-fun task version <id> <spec_hash>
 
   apm-fun order buy --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
   apm-fun order sell --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
@@ -61,7 +66,7 @@ Usage:
 
 Exit codes:
   0  Success
-  1  Definite error / rejected (4xx, missing permission, or local pre-send error)
+  1  Definite error / rejected (4xx, order buy|sell answered with status "failed", missing permission, or local pre-send error)
   2  Outcome unknown (5xx or error after sending; check status or retry with same request_id)
 `;
 
@@ -152,12 +157,12 @@ async function main(): Promise<void> {
         apply: command.apply,
       });
       break;
+    case "task_performance_many":
+      result = await executePerformanceMany(invoker, command);
+      break;
     case "task_many":
       result = await executeTaskMany(invoker, {
-        ops: {
-          taskList: MCP_OPS.taskList, taskGet: MCP_OPS.taskGet, taskPatch: MCP_OPS.taskPatch,
-          taskPause: MCP_OPS.taskPause, taskResume: MCP_OPS.taskResume, taskValidate: MCP_OPS.taskValidate,
-        },
+        ops: MCP_OPS,
         action: command.action,
         select: command.select,
         sets: command.sets,

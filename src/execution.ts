@@ -1,3 +1,4 @@
+import type { TaskResult } from "./taskBatch.js";
 import type { CachedTool } from "./cache.js";
 import { PKG_NAME, PKG_VERSION } from "./config.js";
 import { appendOrderJournal, type OrderJournalStatus } from "./journal.js";
@@ -169,6 +170,7 @@ function summarizeTaskList(envelope: { response?: unknown }): unknown {
       chain: task.chain,
       status: task.status,
       version: task.version,
+      spec_hash: task.spec_hash,
       run_state: runState?.state,
       run_reason: runState?.reason ?? null,
       labels: task.labels,
@@ -176,6 +178,47 @@ function summarizeTaskList(envelope: { response?: unknown }): unknown {
     };
   });
   return { tasks, next_cursor: response.meta?.next_cursor ?? null, hint: "Full spec: task get <task_id>, or task list --full." };
+}
+
+interface BatchItem {
+  id: string;
+  status_code: number;
+  code?: string;
+  version?: number;
+  sync_state?: string;
+}
+
+function classifyBatchItem(item: BatchItem): TaskResult {
+  if (item.code === "unknown" || item.status_code >= 500) return { ...item, result: "unknown" };
+  return { ...item, result: item.status_code >= 400 ? "failed" : "changed" };
+}
+
+export function batchTaskResults(response: unknown, items?: { id: string }[]): TaskResult[] {
+  const results = (response as { data?: { results?: BatchItem[] } } | null)?.data?.results;
+  if (!items) {
+    // Search results and other unrelated arrays also use data.results.
+    if (!Array.isArray(results) || !results.every(item =>
+      item !== null && typeof item === "object" && typeof item.status_code === "number"
+    )) return [];
+    return results.map(classifyBatchItem);
+  }
+  // Strategy batch transitions promise one result per request item in order, including duplicate IDs.
+  return items.map(({ id }, index) => {
+    const item = results?.[index];
+    if (!item || item.id !== id) return { id, result: "unknown" };
+    return classifyBatchItem(item);
+  });
+}
+
+export function batchErrorUnknown(err: unknown): boolean {
+  return !(err instanceof PreSendError || (err instanceof Error && isInputValidationErrorText(err.message)));
+}
+
+export function taskResultCounts(results: TaskResult[]) {
+  const count = (kind: TaskResult["result"]) => results.filter(item => item.result === kind).length;
+  const failed = count("failed") + count("changed_left_paused");
+  const unknown = count("unknown");
+  return { changed: count("changed"), failed, unknown, exitCode: unknown ? 2 : failed ? 1 : 0 };
 }
 
 export async function executeCall(
@@ -194,10 +237,27 @@ export async function executeCall(
       },
     };
   }
-  const { result, missingScope } = await invokeTool(invoker, operation, args);
+  const batch = operation === "batchPauseStrategyTasks" || operation === "batchResumeStrategyTasks";
+  let invoked;
+  try {
+    invoked = await invokeTool(invoker, operation, args);
+  } catch (err) {
+    if (!batch) throw err;
+    const error = err instanceof Error ? err.message : String(err);
+    return { exitCode: batchErrorUnknown(err) ? 2 : 1, data: { error } };
+  }
+  const { result, missingScope } = invoked;
   if (missingScope) return missingScope;
   const payload = extractRawPayload(result!);
   const envelope = asEnvelope(payload);
+  if (envelope?.status === 200 && !result!.isError) {
+    const items = batch ? (args.body as { items: { id: string }[] }).items : undefined;
+    const outcomes = batchTaskResults(envelope.response, items);
+    if (outcomes.length) return { exitCode: taskResultCounts(outcomes).exitCode, data: payload };
+  } else if (batch) {
+    const unknown = envelope ? envelope.status >= 500 : !result!.isError;
+    return { exitCode: unknown ? 2 : 1, data: payload };
+  }
   const hasIfMatch =
     typeof args.headers === "object" &&
     args.headers !== null &&
@@ -465,17 +525,22 @@ export async function executeOrderPlace(
   });
   if (outcome.output) return outcome.output;
 
-  await safeRecord("submitted", { order_id: outcome.orderId });
-  return {
-    exitCode: 0,
-    data: {
-      request_id: opts.requestId,
-      chain: opts.chain,
-      side: opts.side,
-      ...(outcome.orderId ? { order_id: outcome.orderId } : {}),
-      result: outcome.payload,
-    },
+  const summary = {
+    request_id: opts.requestId,
+    chain: opts.chain,
+    side: opts.side,
+    ...(outcome.orderId ? { order_id: outcome.orderId } : {}),
   };
+  // A 2xx answer whose order status is "failed" is a refusal with nothing executed, not a placed order.
+  const placed = (outcome.envelope?.response as { data?: { status?: unknown; error_code?: unknown } } | undefined)?.data;
+  if (placed?.status === "failed") {
+    const errorCode = typeof placed.error_code === "string" ? placed.error_code : "ORDER_FAILED";
+    await safeRecord("rejected", { order_id: outcome.orderId, error: errorCode });
+    return { exitCode: 1, data: { ...summary, error: errorCode, result: outcome.payload } };
+  }
+
+  await safeRecord("submitted", { order_id: outcome.orderId });
+  return { exitCode: 0, data: { ...summary, result: outcome.payload } };
 }
 
 export async function executeOrderCancel(

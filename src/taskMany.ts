@@ -1,4 +1,4 @@
-import type { ExecutionOutput } from "./execution.js";
+import { batchErrorUnknown, batchTaskResults, type ExecutionOutput } from "./execution.js";
 import type { McpInvoker } from "./mcp.js";
 import {
   applyStep, callOk, isRunning, listAllTasks, realSleep, RUNNING_NOTE, StepError, stepErrorOutput, summarize,
@@ -18,7 +18,7 @@ export interface FieldSet {
 }
 
 export interface TaskManyParams {
-  ops: BatchOps & { taskValidate: string };
+  ops: BatchOps & { taskValidate: string; taskBatchPause: string };
   action: "patch" | "pause" | "resume";
   select: TaskSelection;
   sets: FieldSet[];
@@ -110,7 +110,6 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
 
   const base = (task: TaskRow) => ({ task_id: task.task_id, name: task.name, chain: task.chain, status: task.status, running: isRunning(task) });
   const decide = async (task: TaskRow): Promise<Step & { changes?: Change[] }> => {
-    if (action === "pause") return isRunning(task) ? { transition: "pause" } : { skip: "already paused" };
     if (action === "resume") return isRunning(task) ? { skip: "already running" } : { transition: "resume" };
     const edited = editSpec(task.spec ?? {}, params.sets);
     if ("skip" in edited) return edited;
@@ -125,6 +124,11 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
     const invalid: Array<Record<string, unknown>> = [];
     for (const task of selected) {
       try {
+        if (action === "pause") {
+          if (isRunning(task)) plan.push(base(task));
+          else skipped.push({ ...base(task), reason: "already paused" });
+          continue;
+        }
         const step = await decide(task);
         if ("skip" in step) skipped.push({ ...base(task), reason: step.skip });
         else plan.push({ ...base(task), ...(step.changes ? { changes: step.changes } : {}) });
@@ -160,6 +164,32 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
   }
 
   const results: TaskResult[] = [];
+  if (action === "pause") {
+    const running = selected.filter(isRunning);
+    for (let i = 0; i < running.length; i += 100) {
+      const batch = running.slice(i, i + 100);
+      const items = batch.map(task => ({ id: task.task_id, if_match: `"${task.version}"` }));
+      try {
+        const { response } = await callOk(invoker, params.ops.taskBatchPause, { body: { items } }, sleep);
+        const outcomes = batchTaskResults(response, items);
+        batch.forEach((task, index) => results.push({ ...base(task), ...outcomes[index]! }));
+      } catch (err) {
+        const unknown = err instanceof StepError ? err.unknownOutcome : batchErrorUnknown(err);
+        for (const task of batch) {
+          results.push({
+            ...base(task), result: unknown ? "unknown" : "failed",
+            error: err instanceof Error ? err.message : String(err),
+            ...(err instanceof StepError ? { detail: err.detail } : {}),
+          });
+        }
+      }
+    }
+    for (const task of selected) {
+      if (!isRunning(task)) results.push({ ...base(task), result: "skipped", reason: "already paused" });
+    }
+    return summarize(results, { action, skipped });
+  }
+
   for (const task of selected) {
     let changes: Change[] | undefined;
     const outcome = await applyStep(invoker, params.ops, task.task_id, sleep, async (fresh) => {

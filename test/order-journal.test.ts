@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MCP_OPS } from "../src/args.js";
+import { MCP_OPS, parseCliArgs } from "../src/args.js";
 import { orderJournalPath } from "../src/config.js";
 import { executeOrderCancel, executeOrderPlace } from "../src/execution.js";
 import { appendOrderJournal, readOrderJournal } from "../src/journal.js";
@@ -91,6 +91,29 @@ describe("order journal and inverted unknown-outcome classification", () => {
     if (process.platform !== "win32") {
       const stat = await fs.stat(orderJournalPath(dir));
       expect(stat.mode & 0o777).toBe(0o600);
+    }
+  });
+
+  it("treats a 2xx answer with order status failed as a refusal on every chain (exit 1, journal rejected)", async () => {
+    for (const chain of ["solana", "bsc", "robinhood"]) {
+      const configDir = await makeTempDir();
+      const cmd = await parseCliArgs([
+        "order", "buy", "--chain", chain, "--request-id", `req-${chain}`, "--json", '{"wallet":"w","token":"t","amount":"0.1"}',
+      ]);
+      if (cmd.kind !== "order_place") throw new Error("Expected an order");
+      const callTool = vi.fn(async () => ({
+        structuredContent: {
+          status: 200,
+          response: { data: { order_id: `ord-${chain}`, status: "failed", error_code: "INSUFFICIENT_BALANCE" }, meta: {} },
+        },
+      }));
+      const out = await executeOrderPlace({ listTools: vi.fn(), callTool }, { ...cmd, configDir });
+      expect(out.exitCode).toBe(1);
+      expect(out.data).toMatchObject({ chain, order_id: `ord-${chain}`, error: "INSUFFICIENT_BALANCE" });
+      expect(await readOrderJournal(configDir)).toMatchObject([
+        { chain, status: "pending" },
+        { chain, status: "rejected", order_id: `ord-${chain}`, error: "INSUFFICIENT_BALANCE" },
+      ]);
     }
   });
 
