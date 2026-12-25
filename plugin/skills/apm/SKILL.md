@@ -1,6 +1,6 @@
 ---
 name: apm
-description: Configure and manage 24/7 on-chain trading strategy tasks (wallet copy, snipe, X/Pump callouts) on solana, bsc, and robinhood, inspect task trades/orders/positions/performance, and place or cancel spot orders on APM via @apm-fun/cli. Use when automating on-chain trading, setting up copy trading or sniping, checking strategy performance, or trading tokens on APM.
+description: Configure and manage 24/7 on-chain trading strategy tasks (wallet copy, snipe, X/Pump.fun/fomo.family callouts) on solana, bsc, and robinhood, inspect task trades/orders/positions/performance, and place or cancel spot orders on APM via @apm-fun/cli. Use when automating on-chain trading, setting up copy trading or sniping, checking strategy performance, or trading tokens on APM.
 version: 0.1.1
 metadata:
   openclaw:
@@ -26,7 +26,7 @@ Always run CLI commands as `npx -y @apm-fun/cli@0.1.1 ...` (never assume a globa
 ## Workflow
 
 1. Auth & wallets: `npx -y @apm-fun/cli@0.1.1 status`, `npx -y @apm-fun/cli@0.1.1 call listWallets`.
-2. Template: `npx -y @apm-fun/cli@0.1.1 task example --chain <solana|bsc|robinhood> --kind <wallet_copy|snipe|x_callout|pump_callout>` — returns an envelope; take one example's `request` object as the draft.
+2. Template: `npx -y @apm-fun/cli@0.1.1 task example --chain <solana|bsc|robinhood> --kind <wallet_copy|snipe|x_callout|pump_callout|fomo_callout>` — returns an envelope; take one example's `request` object as the draft.
 3. Edit & check drafts: `npx -y @apm-fun/cli@0.1.1 task validate --json @draft.json`.
 4. Create paused (`enabled: false`): `npx -y @apm-fun/cli@0.1.1 task create --json @draft.json` (prints `idempotency_key` for safe retries).
 5. Recap & confirm, read ETag via `task get <id>`, then start: `npx -y @apm-fun/cli@0.1.1 task resume <id> --if-match "<etag>"`.
@@ -40,7 +40,7 @@ Always run CLI commands as `npx -y @apm-fun/cli@0.1.1 ...` (never assume a globa
 
 ## Exceptions
 
-- **FOMO-handle copy trading**: Use `createCopyTradeConfig` (`npx -y @apm-fun/cli@0.1.1 schema createCopyTradeConfig`); generic tasks reject `fomo_handle`.
+- **FOMO-handle copy trading** (copying a FOMO user's own trades, not `fomo_callout`): Use `createCopyTradeConfig` (`npx -y @apm-fun/cli@0.1.1 schema createCopyTradeConfig`); generic tasks reject `fomo_handle`.
 - **Standalone auto-sell**: Use `*AutoSellTask` tools (`npx -y @apm-fun/cli@0.1.1 ops AutoSellTask`).
 
 ## References

@@ -251,12 +251,13 @@
        "type": "string"
       },
       "kind": {
-       "description": "Optional task kind filter: wallet_copy, snipe, x_callout, or pump_callout. Omit to return all kinds.",
+       "description": "Optional task kind filter: wallet_copy, snipe, x_callout, pump_callout, or fomo_callout. Omit to return all kinds.",
        "enum": [
         "wallet_copy",
         "snipe",
         "x_callout",
-        "pump_callout"
+        "pump_callout",
+        "fomo_callout"
        ],
        "type": "string"
       }

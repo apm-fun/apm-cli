@@ -36,7 +36,7 @@ Usage:
   apm-fun schema <operation> [--refresh]
   apm-fun call <operation> [--json <@file|-|inline>]
 
-  apm-fun task example [--chain <solana|bsc|robinhood>] [--kind <wallet_copy|snipe|x_callout|pump_callout>]
+  apm-fun task example [--chain <solana|bsc|robinhood>] [--kind <wallet_copy|snipe|x_callout|pump_callout|fomo_callout>]
   apm-fun task validate --json <@file|-|inline>
   apm-fun task create --json <@file|-|inline> [--idempotency-key <key>]
   apm-fun task get <id>
