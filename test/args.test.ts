@@ -323,6 +323,7 @@ describe("task list summary", () => {
       data: [
         {
           task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, spec_hash: "a".repeat(64), labels: ["x"],
+          engine: { sync_state: "failed", error_code: "wallet_unavailable" },
           updated_at: "2026-11-16T13:26:15.634Z", run_state: { state: "stopped", reason: "low_balance" },
           spec: { strategies: [{ id: "main" }], exec: { buy: {} } },
         },
@@ -346,6 +347,7 @@ describe("task list summary", () => {
     expect(out.data).toEqual({
       tasks: [{
         task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, spec_hash: "a".repeat(64),
+        sync_state: "failed", sync_error: "wallet_unavailable",
         run_state: "stopped", run_reason: "low_balance", labels: ["x"], updated_at: "2026-11-16T13:26:15.634Z",
       }],
       next_cursor: "cur-2",
@@ -393,5 +395,30 @@ describe("strategy task review arguments", () => {
     expect(await parse("--all", "--chain", "bsc", "--window", "1d", "--sort", "pnl_asc", "--limit", "3")).toEqual({
       kind: "task_performance_many", selector: { all: true }, chain: "bsc", window: "1d", sort: "pnl_asc", limit: 3,
     });
+  });
+});
+
+describe("batch edit arguments", () => {
+  it.each(["patch-many", "swap-wallet"])("requires a saved preview alone for %s --apply", async command => {
+    const parse = (...args: string[]) => parseCliArgs(["task", command, ...args]);
+    for (const flag of ["--all", "--ids", "--label", "--chain", "--set", "--from", "--to", "--group"]) {
+      await expect(parse("--apply", "--json", "@x", flag, "x")).rejects.toThrow("--apply --json");
+    }
+    await expect(parse("--apply")).rejects.toThrow("--apply --json");
+    await expect(parse("--json", "@x")).rejects.toThrow("--apply --json");
+    await expect(parse("--apply", "--json", '{"tasks":[]}')).rejects.toThrow("--apply --json");
+  });
+
+  it("checks the entire preview before sending anything and allows null after", async () => {
+    const parse = (input: unknown) => parseCliArgs(["task", "patch-many", "--apply", "--json", "-"], {
+      readStdin: async () => JSON.stringify(input),
+    });
+    const valid = { task_id: "a", if_match: '"1"', changes: [{ path: "name", after: null }] };
+    expect(await parse({ tasks: [valid] })).toEqual({ kind: "task_batch_update", tasks: [valid] });
+    await expect(parse({})).rejects.toThrow("preview");
+    for (const bad of [null, { task_id: 1 }, { if_match: 1 }, { changes: [] }, { changes: [{}] },
+      { changes: [{ path: "name" }] }, { changes: [{ path: 2, after: 1 }] }]) {
+      await expect(parse({ tasks: [valid, bad && { ...valid, ...bad }] })).rejects.toThrow("preview");
+    }
   });
 });

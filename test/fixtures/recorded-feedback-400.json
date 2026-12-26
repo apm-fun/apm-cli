@@ -1,0 +1,21 @@
+{
+  "status": 400,
+  "headers": {
+    "x-request-id": "req_example"
+  },
+  "response": {
+    "error": {
+      "code": "validation_error",
+      "message": "Invalid request.",
+      "details": [
+        {
+          "field": "body",
+          "reason": "Remove credentials before submitting."
+        }
+      ]
+    },
+    "meta": {
+      "request_id": "req_example"
+    }
+  }
+}

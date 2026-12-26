@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { MCP_OPS, parseCliArgs } from "./args.js";
+import { executeBatchUpdate } from "./batchUpdate.js";
+import { executeFeedback } from "./feedback.js";
 import { clearToolsCache } from "./cache.js";
 import {
   getDefaultConfigDir,
@@ -43,8 +45,10 @@ Usage:
   apm-fun task get <id>
   apm-fun task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
   apm-fun task patch <id> --if-match <etag> --json <@file|-|inline>
-  apm-fun task swap-wallet --from <address> --to <address> [--chain <chain>] [--label <label>] [--apply]
-  apm-fun task patch-many --set <path>=<value> [--set ...] (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
+  apm-fun task swap-wallet --from <address> --to <address> [--chain <chain>] [--label <label>] > preview.json
+  apm-fun task swap-wallet --apply --json <@file|->
+  apm-fun task patch-many --set <path>=<value> [--set ...] (--label <l> | --chain <c> | --ids <id,id> | --all) > preview.json
+  apm-fun task patch-many --apply --json <@file|->
   apm-fun task pause-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
   apm-fun task resume-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
   apm-fun task pause <id> --if-match <etag> [--close-position]
@@ -64,10 +68,19 @@ Usage:
   apm-fun order cancel <order_id> --chain <solana|bsc|robinhood>
   apm-fun order status <order_id> --chain <solana|bsc|robinhood>
 
+  apm-fun feedback --type <bug|feature|question> --title <title> --body <text|@file|-> [--tool <name>] [--request-id <id>] [--apply]
+    Preview locally. Send to APM only after confirmation. No secrets or full chats. Limit 5 per account per UTC day.
+
+Batch edits:
+  Show the chain, task and old/new values. After confirmation submit the same file with --apply --json @preview.json.
+  Running tasks keep trading. Larger lists go out in groups of 50. No fallback without batchUpdateStrategyTasks.
+  changed / unchanged (0), failed / labels_failed (1), unknown / labels_unknown (2 takes priority).
+  Check saved versions and sync_state with task list. Re-read conflicts and unknowns before a new preview.
+
 Exit codes:
   0  Success
   1  Definite error / rejected (4xx, order buy|sell answered with status "failed", missing permission, or local pre-send error)
-  2  Outcome unknown (5xx or error after sending; check status or retry with same request_id)
+  2  Outcome unknown (5xx or error after sending; check status first, reuse request_id for order retries)
 `;
 
 function printJson(data: unknown): void {
@@ -146,16 +159,14 @@ async function main(): Promise<void> {
         patch: command.patch,
       });
       break;
+    case "feedback":
+      result = await executeFeedback(invoker, command);
+      break;
+    case "task_batch_update":
+      result = await executeBatchUpdate(invoker, command.tasks);
+      break;
     case "task_swap_wallet":
-      result = await executeTaskSwapWallet(invoker, {
-        ops: { walletList: MCP_OPS.walletList, taskList: MCP_OPS.taskList, taskGet: MCP_OPS.taskGet, taskPatch: MCP_OPS.taskPatch,
-          taskPause: MCP_OPS.taskPause, taskResume: MCP_OPS.taskResume, taskPositions: MCP_OPS.taskPositions },
-        from: command.from,
-        to: command.to,
-        chain: command.chain,
-        label: command.label,
-        apply: command.apply,
-      });
+      result = await executeTaskSwapWallet(invoker, { ...command, ops: MCP_OPS });
       break;
     case "task_performance_many":
       result = await executePerformanceMany(invoker, command);

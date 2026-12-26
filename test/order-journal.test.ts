@@ -420,30 +420,35 @@ describe("order journal and inverted unknown-outcome classification", () => {
     );
     expect(cancelPreSend.exitCode).toBe(1);
 
-    // Server input-validation rejection (isError text starting with 'MCP error -32602') -> rejected (exit 1).
-    const dirValidation = await makeTempDir();
-    const outValidation = await executeOrderPlace(
-      {
-        listTools: vi.fn(),
-        callTool: vi.fn(async () => ({
-          isError: true,
-          content: [{ type: "text", text: "MCP error -32602: Invalid arguments for placeCellOrder" }],
-        })),
-      },
-      {
-        configDir: dirValidation,
-        operation: MCP_OPS.orderPlace,
-        chain: "solana",
-        side: "buy",
-        requestId: "req-32602",
-        body: { side: "buy", request_id: "req-32602" },
-      },
-    );
-    expect(outValidation.exitCode).toBe(1);
-    expect((await readOrderJournal(dirValidation)).map((e) => e.status)).toEqual([
-      "pending",
-      "rejected",
-    ]);
+    // Server input-validation rejection (isError text, no handler ran) -> rejected (exit 1).
+    for (const text of [
+      "MCP error -32602: Invalid arguments for placeCellOrder",
+      "Input validation error: Invalid arguments for tool placeCellOrder: /body/amount: must be string",
+    ]) {
+      const dirValidation = await makeTempDir();
+      const outValidation = await executeOrderPlace(
+        {
+          listTools: vi.fn(),
+          callTool: vi.fn(async () => ({
+            isError: true,
+            content: [{ type: "text", text }],
+          })),
+        },
+        {
+          configDir: dirValidation,
+          operation: MCP_OPS.orderPlace,
+          chain: "solana",
+          side: "buy",
+          requestId: "req-32602",
+          body: { side: "buy", request_id: "req-32602" },
+        },
+      );
+      expect(outValidation.exitCode).toBe(1);
+      expect((await readOrderJournal(dirValidation)).map((e) => e.status)).toEqual([
+        "pending",
+        "rejected",
+      ]);
+    }
   });
 
   it("requires 2xx envelope proof for order success: unparseable, non-envelope, empty, and 1xx/3xx become outcome_unknown (exit 2)", async () => {

@@ -13,6 +13,10 @@ import {
   executeTaskPatch,
 } from "../src/execution.js";
 import { executePerformanceMany } from "../src/performanceMany.js";
+import { executeBatchUpdate } from "../src/batchUpdate.js";
+import { executeFeedback } from "../src/feedback.js";
+import batch from "./fixtures/recorded-batch-update.json" with { type: "json" };
+import refused from "./fixtures/recorded-feedback-400.json" with { type: "json" };
 import { executeTaskMany } from "../src/taskMany.js";
 import type { McpInvoker } from "../src/mcp.js";
 
@@ -34,9 +38,6 @@ interface JsonSchema {
 
 interface FixtureEntry {
   inputSchema: JsonSchema;
-  method: string;
-  path: string;
-  scopes: string[];
 }
 
 const fixturePath = path.resolve(import.meta.dirname, "fixtures/server-tool-shapes.json");
@@ -135,6 +136,8 @@ async function recordRealExecution(
         return { structuredContent: { status: 200, response: { data } } };
       }
       recorded.push({ operation: name, args });
+      if (name === MCP_OPS.taskBatchUpdate) return { structuredContent: batch, isError: false };
+      if (name === MCP_OPS.feedback) return { structuredContent: refused, isError: true };
       if (name === MCP_OPS.taskBatchPause) {
         const data = { results: [{ id: "task-1", status_code: 200, version: 8, sync_state: "syncing" }] };
         return { structuredContent: { status: 200, response: { data } } };
@@ -161,6 +164,12 @@ async function recordRealExecution(
   switch (cmd.kind) {
     case "call":
       await executeCall(invoker, cmd.operation, cmd.args);
+      break;
+    case "task_batch_update":
+      await executeBatchUpdate(invoker, cmd.tasks);
+      break;
+    case "feedback":
+      await executeFeedback(invoker, cmd);
       break;
     case "task_many":
       expect((await executeTaskMany(invoker, { ...cmd, ops: MCP_OPS })).exitCode).toBe(0);
@@ -338,6 +347,16 @@ describe("alias contract against test/fixtures/server-tool-shapes.json (via real
       expectedOp: "queryStrategyTaskPerformance",
     },
     {
+      label: "task patch-many from a saved preview",
+      argv: ["task", "patch-many", "--apply", "--json", "-"],
+      expectedOp: "batchUpdateStrategyTasks",
+    },
+    {
+      label: "feedback",
+      argv: ["feedback", "--apply", "--type", "bug", "--title", "Report", "--body", "Details", "--tool", "listWallets", "--request-id", "req_123"],
+      expectedOp: "submitFeedback",
+    },
+    {
       label: "task pause-many",
       argv: ["task", "pause-many", "--all", "--apply"],
       expectedOp: "batchPauseStrategyTasks",
@@ -398,6 +417,11 @@ describe("alias contract against test/fixtures/server-tool-shapes.json (via real
   for (const tc of cases) {
     it(`matches fixture inputSchema: ${tc.label}`, async () => {
       const cmd = await parseCliArgs(tc.argv, {
+        readStdin: async () => JSON.stringify({
+          tasks: batch.response.data.results.map(({ id }) => ({
+            task_id: id, if_match: '"4"', changes: [{ path: "name", after: "Copy" }, { path: "labels", after: ["x"] }],
+          })),
+        }),
         generateRequestId: () => "11111111-1111-4111-8111-111111111111",
       });
       const { operation, args } = await recordRealExecution(cmd);

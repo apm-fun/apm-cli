@@ -7,25 +7,25 @@ Example kinds: `wallet_copy`, `snipe`, `x_callout`, `pump_callout`, `fomo_callou
 
 1. Get a server-maintained template via `listStrategyTaskExamples` (always `enabled: false`):
    ```bash
-   npx -y @apm-fun/cli@0.2.0 task example --chain solana --kind wallet_copy
+   npx -y @apm-fun/cli@0.3.0 task example --chain solana --kind wallet_copy
    ```
    `task example` returns an envelope (`{ status, headers, response }`); take one example's `request` object as your draft JSON.
 2. Check available wallets so the user chooses which wallet funds the task:
    ```bash
-   npx -y @apm-fun/cli@0.2.0 call listWallets
+   npx -y @apm-fun/cli@0.3.0 call listWallets
    ```
 3. Validate the draft via `validateStrategyTask` (no DB write, no Kafka event):
    ```bash
-   npx -y @apm-fun/cli@0.2.0 task validate --json @draft.json
+   npx -y @apm-fun/cli@0.3.0 task validate --json @draft.json
    ```
 4. Create the task via `createStrategyTask` (always created paused; prints `idempotency_key`, or pass `--idempotency-key <key>` when retrying):
    ```bash
-   npx -y @apm-fun/cli@0.2.0 task create --json @draft.json
+   npx -y @apm-fun/cli@0.3.0 task create --json @draft.json
    ```
 5. Read the current ETag (`etag` in the CLI output), recap chain, wallet, target/signal, amounts, slippage, and risk limits, and only after explicit confirmation start it:
    ```bash
-   npx -y @apm-fun/cli@0.2.0 task get <task_id>
-   npx -y @apm-fun/cli@0.2.0 task resume <task_id> --if-match "<etag>"
+   npx -y @apm-fun/cli@0.3.0 task get <task_id>
+   npx -y @apm-fun/cli@0.3.0 task resume <task_id> --if-match "<etag>"
    ```
 
 ## fomo.family Callouts (`fomo_callout`)
@@ -45,71 +45,68 @@ This is not FOMO-handle copy trading (copying a FOMO user's own trades), which u
 `patch`, `pause`, `resume`, and `delete` all require `--if-match <etag>` from `task get` and never re-read automatically:
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task get <task_id>
-npx -y @apm-fun/cli@0.2.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Updated Name"}'
-npx -y @apm-fun/cli@0.2.0 task pause <task_id> --if-match "<etag>"
-npx -y @apm-fun/cli@0.2.0 task delete <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task get <task_id>
+npx -y @apm-fun/cli@0.3.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Updated Name"}'
+npx -y @apm-fun/cli@0.3.0 task pause <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task delete <task_id> --if-match "<etag>"
 ```
 
-- Before editing a running task, pause it and re-read until paused with `engine.sync_state=synced`. Report sync failure. Name-only or label-only edits can skip the pause.
-- Send **only the changed fields** to `task patch` (`updateStrategyTask`; RFC 7386 Merge Patch; `null` removes a field).
-- On `412 Precondition Failed`: re-run `task get`, show the diff to the user, and re-confirm before retrying with the new ETag.
-- `labels` are not covered by ETag versioning. Only include `labels` when the user explicitly asks to change them, and show the full replacement first.
-- Adding `--close-position` to `pause` or `delete` sends `query: { close_position: "true" }` and sells the task's holdings — this **requires a separate confirmation** from the user.
+- Send only the changed fields to `task patch` (`updateStrategyTask`, RFC 7386 Merge Patch). `null` removes a field.
+- Show the chain, task and old and new values. Get confirmation before editing. Edit running tasks directly so they keep trading. Change shared settings on the group only.
+- Re-read with `task list` or `task get`. Check that the version matches the saved one. Only `engine.sync_state=synced` means it is in effect. On `failed`, immediately report `sync_error` (the engine error code). If the engine rejected the configuration, the task has stopped opening positions. Otherwise the active version is unknown, even with `applied_version`.
+- On 412 or an unknown outcome, re-read first. Never replay the old edit with a newer ETag. Review and confirm a fresh preview for `version_conflict`.
+- Labels have no ETag protection. Replace them only on explicit request, showing the whole array first. Confirm `--close-position` separately for `pause` or `delete` because it sells holdings.
 
 ## Change, Pause or Resume Many Tasks (`patch-many`, `pause-many`, `resume-many`)
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.2.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.2.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500 > preview.json
+# Show the saved list and wait for confirmation
+npx -y @apm-fun/cli@0.3.0 task patch-many --apply --json @preview.json
 ```
 
-`--set` takes a dotted path inside the task spec (as `task get` shows it, array positions as numbers) and a value: JSON when it parses, text otherwise. Repeat `--set` to change several fields at once.
+- Select with `--label`, `--chain`, `--ids <id,id>` or `--all`. Repeat `--set path=value` in order. Use dotted paths and zero-based array indices. Values are JSON when possible, otherwise text. `null` removes a key. Use `--set 'labels=["alpha"]'` to replace all labels or `--set 'labels=[]'` to clear them.
+- Review `skipped` for missing paths and `tasks` for every before/after pair. Even unchanged values are submitted. When switching `amount_unit`, supply every buy amount and cap again in the new unit and switch conditions such as `leader.buy_native` to `leader.buy_usd` or vice versa.
+- One confirmation covers the displayed list. Show and confirm any new preview again. Submit the unchanged file or pass it on stdin with `--apply --json -`. The CLI sends only the reviewed IDs, versions and edits. The server checks each item at submission. Longer lists go out in groups of 50 without another confirmation. If `batchUpdateStrategyTasks` is unavailable, the command stops without fallback.
+- Report `changed` and `unchanged` separately (exit 0). Report `failed` and `labels_failed` (exit 1), and `unknown` and `labels_unknown` (exit 2 takes priority). A label failure can follow a successful configuration edit. For lost answers the CLI re-reads tasks and retries outstanding edits once only if the reviewed version still matches. Check sync after saving.
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
-npx -y @apm-fun/cli@0.2.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
+npx -y @apm-fun/cli@0.3.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
 ```
 
-1. Run **without `--apply`** first. Nothing changes. `tasks` shows `before` and `after` for every field of every affected task; `skipped` lists tasks that already have the values or do not have that path; `invalid` lists tasks the server would reject, with the reason.
-2. Show the list to the user and get explicit confirmation. For `patch-many`, running tasks are paused, changed, then resumed, and resuming starts a new run (follow counts, loss streaks and creator counts reset). For `resume-many`, say plainly that every listed task starts automated real-money trading.
-3. Rerun with `--apply`. Values are checked with the server before a task is touched, so a bad value never pauses anything. If a change is rejected after a running task was paused, the task is resumed unchanged.
-4. A path that exists in only some tasks changes only those tasks. `--set` cannot change `enabled`; use `pause-many` and `resume-many`. `pause-many` never closes positions.
-5. `pause-many --apply` sends running tasks to `batchPauseStrategyTasks` in groups of up to 100. It uses the listed version as a quoted ETag (version 7 becomes `"7"`). An older gateway without that operation returns an error.
-6. Inspect every item in the raw response. For any `call` operation that succeeds at the tool level with HTTP 200, a nonempty `response.data.results` array with numeric `status_code` on every item determines the exit code. Any `code="unknown"` or status ≥ 500 takes precedence with exit 2. Otherwise any status ≥ 400, including `version_conflict` (412), gives exit 1. The rest give exit 0, including 202. Missing requested items in `batchPauseStrategyTasks` or `batchResumeStrategyTasks` also give exit 2. Re-read affected tasks before deciding whether to retry. A raw pause item with `close_position=true` requires separate confirmation. Verify any sale through filled sell orders in `task orders <id>`.
+- Preview both commands and confirm before adding `--apply`. `pause-many` leaves positions open and pauses up to 100 running tasks per call using quoted list versions. A missing batch pause tool returns an error. `resume-many` starts a new run of automated real-money trading for each listed task and resets follow counts, loss streaks and creator counts.
+- Recheck conflicts and unknowns with `task get <id>`. Confirm raw `close_position=true` separately and verify filled sells with `task orders <id>`.
+- Generic `call` preserves the raw response. On HTTP 200 tool success with a nonempty `response.data.results` and numeric `status_code` on every item, check item and label results. Any `code="unknown"` or status ≥ 500 takes priority (exit 2). Otherwise status ≥ 400 means exit 1, and the rest including 202 mean exit 0. Missing requested results for strategy batch update, pause or resume also mean exit 2.
 
 ## Change the Execution Wallet on Many Tasks (`task swap-wallet`)
 
 Replaces execution wallet `--from` with `--to` on every task that uses it (all task kinds, including tasks created on the web or through the legacy copy-trade and sniper configs). `--to` must be one of the user's custodial wallets on the same chain; EVM wallets exist once per EVM chain.
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
-npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> --apply
+npx -y @apm-fun/cli@0.3.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>] > preview.json
+# Review the full wallet lists and open positions before confirming
+npx -y @apm-fun/cli@0.3.0 task swap-wallet --apply --json @preview.json
 ```
 
-1. Run it **without `--apply`** first. It changes nothing and lists each affected task with `running`, `open_positions`, `wallets_before` and `wallets_after`.
-2. Show that list to the user and get explicit confirmation. Point out:
-   - **Running tasks are paused, changed, then resumed.** Wallets can only be edited while a task is paused. Positions stay open during the pause. Resuming starts a new run, so follow counts, loss streaks and creator counts reset.
-   - **Tokens the old wallet still holds stay there.** Take-profit, stop-loss and trailing-stop orders already placed keep working for the old wallet. Follow-sell stops for it: when the copied wallet sells later, only the new wallet sells. For tasks with `open_positions > 0`, ask the user whether to sell those positions first.
-3. Rerun with `--apply`. Each task gets one result: `changed`, `changed_left_paused` (wallet changed but resume was rejected; the task stays paused), `failed` (`task_state` says whether it was left paused), `skipped`, or `unknown`.
-4. Exit code `1` means at least one task failed; `2` means at least one outcome is unknown. Check those tasks with `task get <task_id>` and resume paused ones with `task resume` after the user confirms.
-5. To undo a swap, run it the other way round with `--label` or `--chain` to limit the scope. Reversing `--from` and `--to` without a filter also moves tasks that used the new wallet before the swap; say so before the user confirms.
+- The same preview, confirmation, batch limits, results and sync checks apply. The destination must be an available custodial wallet on each task's chain. Review `changes` and `open_positions` before confirming. If positions are open, ask the user whether to sell first.
+- Tokens in the removed wallet stay there. Nothing moves or sells. Existing take-profit, stop-loss and trailing-stop orders keep working. Follow-sell stops for that wallet and unfilled limit buys may be cancelled. Adding a wallet to a `wallet_removed` task restarts live trading.
+- To reverse a swap, limit the preview with `--chain` or `--label`. Swapping the addresses without a filter also affects tasks that already used the destination.
 
 ## List and Inspect Results
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
-npx -y @apm-fun/cli@0.2.0 task trades <task_id> [--page <n>] [--limit <n>] [--outcome <success|failed|filtered>] [--since <rfc3339>]
-npx -y @apm-fun/cli@0.2.0 task orders <task_id> [--limit <n>] [--cursor <c>]
-npx -y @apm-fun/cli@0.2.0 task positions <task_id>
-npx -y @apm-fun/cli@0.2.0 task performance <task_id>
-npx -y @apm-fun/cli@0.2.0 task performance-many (--ids <id,id> | --label <label> | --group <id> | --all) [--chain <chain>] [--window <1d|7d|30d>] [--sort <sort>] [--limit <n>]
-npx -y @apm-fun/cli@0.2.0 task versions <id>
-npx -y @apm-fun/cli@0.2.0 task version <id> <spec_hash>
+npx -y @apm-fun/cli@0.3.0 task list [--label <label>] [--limit <n>] [--cursor <c>] [--full]
+npx -y @apm-fun/cli@0.3.0 task trades <task_id> [--page <n>] [--limit <n>] [--outcome <success|failed|filtered>] [--since <rfc3339>]
+npx -y @apm-fun/cli@0.3.0 task orders <task_id> [--limit <n>] [--cursor <c>]
+npx -y @apm-fun/cli@0.3.0 task positions <task_id>
+npx -y @apm-fun/cli@0.3.0 task performance <task_id>
+npx -y @apm-fun/cli@0.3.0 task performance-many (--ids <id,id> | --label <label> | --group <id> | --all) [--chain <chain>] [--window <1d|7d|30d>] [--sort <sort>] [--limit <n>]
+npx -y @apm-fun/cli@0.3.0 task versions <id>
+npx -y @apm-fun/cli@0.3.0 task version <id> <spec_hash>
 ```
 
-`task list` prints a short summary per task (`task_id`, `name`, `chain`, `status`, `version`, `spec_hash` when available, `run_state`, `run_reason`, `labels`, `updated_at`) plus `next_cursor`. Read one task's full spec and ETag with `task get <task_id>`; use `task list --full` only when you need every spec at once.
+`task list` prints a short summary per task (`task_id`, `name`, `chain`, `status`, `version`, `spec_hash` when available, `run_state`, `run_reason`, `sync_state`, `sync_error`, `labels`, `updated_at`) plus `next_cursor`. Read one task's full spec and ETag with `task get <task_id>`; use `task list --full` only when you need every spec at once.
 
 ### Compare tasks
 

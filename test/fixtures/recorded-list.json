@@ -1,0 +1,109 @@
+{
+ "status": 200,
+ "response": {
+  "data": [
+   {
+    "labels": [],
+    "task_id": "<task_id>",
+    "name": "<name>",
+    "chain": "solana",
+    "status": "active",
+    "version": 33,
+    "spec_hash": "<spec_hash>",
+    "spec": {
+     "schema": "apm.task/2",
+     "id": "<id>",
+     "name": "<name>",
+     "chain": "solana",
+     "mode": "live",
+     "enabled": true,
+     "wallets": [
+      {
+       "wallet_id": "<wallet_id>",
+       "address": "<address>"
+      }
+     ],
+     "strategies": [
+      {
+       "id": "main",
+       "entries": [
+        {
+         "id": "buy",
+         "on": [
+          {
+           "kind": "wallet_trade",
+           "targets": [
+            "<targets>"
+           ],
+           "side": "buy",
+           "grouping": "bundle"
+          }
+         ],
+         "do": {
+          "buy": {
+           "sizing": {
+            "mode": "ratio",
+            "bps": 10000
+           },
+           "order": {
+            "type": "market"
+           },
+           "delay_ms": 0
+          }
+         }
+        }
+       ],
+       "exits": {
+        "follow_sell": {
+         "sell_amount_mode": "proportional",
+         "sell_all_percentage_enabled": true,
+         "sell_all_percentage": 100
+        }
+       }
+      }
+     ],
+     "exec": {
+      "buy": {
+       "anti_mev": false,
+       "fee": {
+        "slippage_bps": 2000,
+        "priority_fee": "0.001",
+        "landing_fee": "0.001"
+       }
+      },
+      "sell": {
+       "anti_mev": false,
+       "fee": {
+        "slippage_bps": 2000,
+        "priority_fee": "0.001",
+        "landing_fee": "0.001"
+       }
+      },
+      "usdc": true
+     },
+     "meta": {
+      "created_via": "web"
+     }
+    },
+    "engine": {
+     "applied_version": 33,
+     "sync_state": "synced",
+     "updated_at": "2026-01-01T00:00:00.000Z"
+    },
+    "run_state": {
+     "state": "running",
+     "reason": null
+    },
+    "buy_paused": null,
+    "funding_low_since": null,
+    "deactivation_close_position": false,
+    "created_at": "2026-01-01T00:00:00.000Z",
+    "updated_at": "2026-01-01T00:00:00.000Z"
+   }
+  ],
+  "meta": {
+   "request_id": "req_example",
+   "next_cursor": null
+  }
+ }
+}

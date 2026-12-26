@@ -970,5 +970,145 @@
   "scopes": [
    "copytrade:read"
   ]
+ },
+ "submitFeedback": {
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "body": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "bug",
+        "feature",
+        "question"
+       ],
+       "description": "Report a bug, request a feature, or ask a question."
+      },
+      "title": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 120,
+       "description": "Short title shown to and approved by the user."
+      },
+      "body": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 4000,
+       "description": "Approved details without credentials or full conversations."
+      },
+      "tool": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^[A-Za-z0-9_.:-]+$",
+       "description": "Name of the related tool or operation."
+      },
+      "request_id": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^[A-Za-z0-9_.:-]+$",
+       "description": "Request ID of the related API call."
+      },
+      "confirmed": {
+       "type": "boolean",
+       "enum": [
+        true
+       ],
+       "description": "Set to true only after the user has seen the title and body and agreed to send them."
+      }
+     },
+     "required": [
+      "type",
+      "title",
+      "body",
+      "confirmed"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "body"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "batchUpdateStrategyTasks": {
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "body": {
+     "type": "object",
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Owned strategy task ID, unique within this request."
+         },
+         "if_match": {
+          "type": "string",
+          "description": "Quoted version from the task you reviewed, for example \"3\"."
+         },
+         "set": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "path": {
+             "type": "string",
+             "description": "Dotted spec path without the spec prefix. Parents and zero-based array indices must exist. Use pause or resume for enabled."
+            },
+            "value": {
+             "description": "New JSON value. Null removes an object key. Replace an array to add or remove elements."
+            }
+           },
+           "required": [
+            "path",
+            "value"
+           ],
+           "additionalProperties": false
+          },
+          "minItems": 1,
+          "description": "Apply in order. Changing amount_unit requires every buy amount and cap again in the new unit. Conditions that end in _native or _usd must switch to the matching field too."
+         },
+         "labels": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 24
+          },
+          "maxItems": 10,
+          "description": "Replace all task labels after configuration succeeds. Send [] to clear."
+         }
+        },
+        "required": [
+         "id",
+         "if_match"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1,
+       "maxItems": 50,
+       "description": "One edit per task. Each item needs set, labels or both."
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "body"
+   ],
+   "additionalProperties": false
+  }
  }
 }

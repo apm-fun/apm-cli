@@ -2,17 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { MCP_OPS, parseCliArgs } from "../src/args.js";
 import { executeCall } from "../src/execution.js";
 import type { McpInvoker } from "../src/mcp.js";
-import { executeTaskMany, parseFieldSet, type TaskManyParams } from "../src/taskMany.js";
+import { editSpec, parseFieldSet } from "../src/fieldSet.js";
+import { executeTaskMany, type TaskManyParams } from "../src/taskMany.js";
 
-const OPS = {
-  taskList: MCP_OPS.taskList,
-  taskGet: MCP_OPS.taskGet,
-  taskPatch: MCP_OPS.taskPatch,
-  taskPause: MCP_OPS.taskPause,
-  taskBatchPause: MCP_OPS.taskBatchPause,
-  taskResume: MCP_OPS.taskResume,
-  taskValidate: MCP_OPS.taskValidate,
-};
+const OPS = MCP_OPS;
 const sleep = async () => {};
 const envelope = (status: number, response: unknown, headers?: Record<string, string>) => ({
   content: [{ type: "text", text: JSON.stringify({ status, headers, response }) }],
@@ -43,7 +36,7 @@ function spec(seed: Seed) {
   };
 }
 
-function makeInvoker(seeds: Seed[], options: { onPatch?: (id: string, body: any) => unknown; invalid?: (spec: any) => unknown[] | null } = {}) {
+function makeInvoker(seeds: Seed[]) {
   const specs = new Map(seeds.map((seed) => [seed.id, spec(seed)]));
   const version = new Map(seeds.map((seed) => [seed.id, 1]));
   const row = (id: string) => {
@@ -53,26 +46,16 @@ function makeInvoker(seeds: Seed[], options: { onPatch?: (id: string, body: any)
   const bump = (id: string) => version.set(id, version.get(id)! + 1);
   const callTool = vi.fn(async (name: string, args: Record<string, any>) => {
     if (name === OPS.taskList) return envelope(200, { data: seeds.map((seed) => row(seed.id)), meta: { next_cursor: null } });
-    if (name === OPS.taskValidate) {
-      const issues = options.invalid?.(args.body.spec) ?? null;
-      return envelope(200, { data: { valid: !issues, issues: issues ?? [] } });
-    }
     if (name === OPS.taskBatchPause) {
       const results = args.body.items.map(({ id }: { id: string }) => ({ id, status_code: 200, version: 2, sync_state: "syncing" }));
       return envelope(200, { data: { results } });
     }
     const id = args.path.id as string;
     if (name === OPS.taskGet) return envelope(200, { data: row(id) }, { etag: `"${id}-v${version.get(id)}"` });
-    if (name === OPS.taskPause || name === OPS.taskResume) {
-      specs.set(id, { ...specs.get(id)!, enabled: name === OPS.taskResume });
+    if (name === OPS.taskResume) {
+      specs.set(id, { ...specs.get(id)!, enabled: true });
       bump(id);
       return envelope(200, {});
-    }
-    if (name === OPS.taskPatch) {
-      const out = (options.onPatch ?? (() => envelope(200, {})))(id, args.body) as { isError?: boolean };
-      if (!out.isError) specs.set(id, { ...specs.get(id)!, ...args.body });
-      bump(id);
-      return out;
     }
     throw new Error(`unexpected ${name}`);
   });
@@ -81,8 +64,7 @@ function makeInvoker(seeds: Seed[], options: { onPatch?: (id: string, body: any)
     callTool.mock.calls
       .filter(([name]) => name === OPS.taskPause || name === OPS.taskPatch || name === OPS.taskResume)
       .map(([name, args]) => `${name}:${args.path.id}`);
-  const patches = () => callTool.mock.calls.filter(([name]) => name === OPS.taskPatch).map(([, args]) => args);
-  return { invoker, callTool, writes, patches, specs };
+  return { invoker, callTool, writes, specs };
 }
 
 const run = (invoker: McpInvoker, over: Partial<TaskManyParams>) =>
@@ -102,8 +84,8 @@ describe("task patch-many / pause-many / resume-many arguments", () => {
     await expect(parseCliArgs(["task", "patch-many", "--label", "x"])).rejects.toThrow("--set");
     await expect(parseCliArgs(["task", "pause-many", "--all", "--chain", "bsc"])).rejects.toThrow("cannot be combined");
     await expect(parseCliArgs(["task", "pause-many", "--set", "a=1", "--all"])).rejects.toThrow("Unknown flag");
-    expect(await parseCliArgs(["task", "patch-many", "--set", "a.b=1", "--set", "c=2", "--ids", "t1, t2", "--apply"])).toEqual({
-      kind: "task_many", action: "patch", apply: true,
+    expect(await parseCliArgs(["task", "patch-many", "--set", "a.b=1", "--set", "c=2", "--ids", "t1, t2"])).toEqual({
+      kind: "task_many", action: "patch", apply: false,
       select: { label: undefined, chain: undefined, ids: ["t1", "t2"], all: false },
       sets: [{ path: ["a", "b"], value: 1 }, { path: ["c"], value: 2 }],
     });
@@ -113,27 +95,48 @@ describe("task patch-many / pause-many / resume-many arguments", () => {
 describe("task patch-many", () => {
   const slippage = [parseFieldSet("exec.buy.fee.slippage_bps=1500")];
 
-  it("previews before and after per task, skips tasks already at the value, and writes nothing", async () => {
-    const { invoker, writes } = makeInvoker([{ id: "a" }, { id: "b", slippage: 1500 }, { id: "c", chain: "bsc" }]);
+  it("previews before and after per task, keeps tasks already at the value, and writes nothing", async () => {
+    const { invoker, callTool } = makeInvoker([{ id: "a" }, { id: "b", slippage: 1500 }, { id: "c", chain: "bsc" }]);
     const out = await run(invoker, { sets: slippage, select: { chain: "solana", all: false } });
     expect(out.exitCode).toBe(0);
     expect(out.data).toMatchObject({
       preview: true,
-      tasks: [{ task_id: "a", running: false, changes: [{ path: "exec.buy.fee.slippage_bps", before: 2000, after: 1500 }] }],
-      skipped: [{ task_id: "b", reason: "already has these values" }],
+      tasks: [
+        { task_id: "a", running: false, changes: [{ path: "exec.buy.fee.slippage_bps", before: 2000, after: 1500 }] },
+        { task_id: "b", unchanged: true, changes: [{ path: "exec.buy.fee.slippage_bps", before: 1500, after: 1500 }] },
+      ],
+      skipped: [],
     });
-    expect(writes()).toEqual([]);
+    expect(callTool.mock.calls.map(([op]) => op)).toEqual([OPS.taskList]);
   });
 
-  it("changes a value nested inside an array by sending that task's own complete top-level field", async () => {
-    const { invoker, patches } = makeInvoker([{ id: "a", amount: "0.1" }, { id: "b", amount: "0.3", exits: { follow_sell: {} } }]);
-    const out = await run(invoker, { sets: [parseFieldSet("strategies.0.entries.0.do.buy.sizing.amount=0.5")], apply: true });
-    expect(out.data).toMatchObject({ changed: 2, failed: 0 });
-    const bodies = patches().map((args) => args.body);
-    expect(Object.keys(bodies[0])).toEqual(["strategies"]);
-    // A number is accepted where the spec holds a decimal string, and the rest of each task's strategies is kept.
-    expect(bodies[0].strategies[0].entries[0].do.buy.sizing.amount).toBe("0.5");
-    expect(bodies[1].strategies[0].exits).toEqual({ follow_sell: {} });
+  it("replays nested edits in order without rewriting earlier changes or shared inputs", () => {
+    const spec = { wallets: [{ address: "a" }], name: "old" };
+    const sets = ['wallets=[{"address":"b"}]', "wallets.0.address=c", "name=null", "name=new"].map(parseFieldSet);
+    const expected = [
+      { path: "wallets", before: [{ address: "a" }], after: [{ address: "b" }] },
+      { path: "wallets.0.address", before: "b", after: "c" },
+      { path: "name", before: "old", after: null },
+      { path: "name", before: null, after: "new" },
+    ];
+    expect(editSpec(spec, sets)).toEqual({ changes: expected });
+    expect(editSpec(spec, sets)).toEqual({ changes: expected });
+    expect(spec).toEqual({ wallets: [{ address: "a" }], name: "old" });
+  });
+
+  it.each(["00", "-1", " 0", "+0", "1", "0e0"])("rejects a missing or noncanonical index %s", index => {
+    for (const path of [`strategies.${index}`, `strategies.${index}.id`]) {
+      expect(editSpec(spec({ id: "a" }), [parseFieldSet(`${path}=x`)])).toEqual({ skip: `path not found in this task: ${path}` });
+    }
+  });
+
+  it("compares labels against the row and only accepts whole arrays", () => {
+    const labels = parseFieldSet('labels=["x"]');
+    expect(editSpec({}, [labels], ["x"])).toEqual({
+      unchanged: true, changes: [{ path: "labels", before: ["x"], after: ["x"] }],
+    });
+    expect(() => parseFieldSet("labels=x")).toThrow("JSON array");
+    expect(() => parseFieldSet("labels.0=x")).toThrow("whole");
   });
 
   it("skips tasks that do not have the path instead of inventing structure", async () => {
@@ -143,39 +146,6 @@ describe("task patch-many", () => {
       tasks: [{ task_id: "b" }],
       skipped: [{ task_id: "a", reason: "path not found in this task: strategies.0.exits.tpsl_configs" }],
     });
-  });
-
-  it("pauses, changes and resumes a running task; paused tasks stay paused", async () => {
-    const { invoker, writes, specs } = makeInvoker([{ id: "live", enabled: true }, { id: "idle" }]);
-    const out = await run(invoker, { sets: slippage, apply: true });
-    expect(out.data).toMatchObject({ changed: 2, results: [{ task_id: "live", resumed: true }, { task_id: "idle" }] });
-    expect(writes()).toEqual(["pauseStrategyTask:live", "updateStrategyTask:live", "resumeStrategyTask:live", "updateStrategyTask:idle"]);
-    expect(specs.get("live")!.enabled).toBe(true);
-    expect(specs.get("idle")!.enabled).toBe(false);
-  });
-
-  it("reports values the server would reject before touching the task, in preview and on apply", async () => {
-    const invalid = () => [{ field: "spec.exec.buy.fee.slippage_bps", reason: "too large" }];
-    const preview = await run(makeInvoker([{ id: "live", enabled: true }], { invalid }).invoker, { sets: slippage });
-    expect(preview.exitCode).toBe(1);
-    expect(preview.data).toMatchObject({ tasks: [], invalid: [{ task_id: "live", detail: [{ reason: "too large" }] }] });
-
-    const { invoker, writes } = makeInvoker([{ id: "live", enabled: true }], { invalid });
-    const applied = await run(invoker, { sets: slippage, apply: true });
-    expect(applied.exitCode).toBe(1);
-    expect(applied.data).toMatchObject({ results: [{ task_id: "live", result: "failed", task_state: "not changed" }] });
-    expect(writes()).toEqual([]);
-  });
-
-  it("resumes a running task unchanged when its change is rejected after the pause", async () => {
-    const { invoker, writes, specs } = makeInvoker([{ id: "live", enabled: true }], {
-      onPatch: () => envelope(400, { error: { code: "validation_error" } }),
-    });
-    const out = await run(invoker, { sets: slippage, apply: true });
-    expect(out.exitCode).toBe(1);
-    expect(out.data).toMatchObject({ results: [{ task_id: "live", result: "failed", task_state: "not changed, resumed" }] });
-    expect(writes()).toEqual(["pauseStrategyTask:live", "updateStrategyTask:live", "resumeStrategyTask:live"]);
-    expect(specs.get("live")!.enabled).toBe(true);
   });
 
   it("lists requested ids that match no task", async () => {
@@ -202,6 +172,7 @@ describe("task pause-many and resume-many", () => {
     const out = await run(resumed.invoker, { action: "resume", apply: true });
     expect(out.data).toMatchObject({ changed: 1, results: [{ task_id: "live", result: "skipped" }, { task_id: "idle", result: "changed" }] });
     expect(resumed.writes()).toEqual(["resumeStrategyTask:idle"]);
+    expect(resumed.callTool.mock.calls.at(-1)?.[1]).toEqual({ path: { id: "idle" }, headers: { "If-Match": '"idle-v1"' } });
   });
 
   it("warns that resuming starts real-money trading", async () => {
@@ -212,8 +183,8 @@ describe("task pause-many and resume-many", () => {
 });
 
 describe("rate limiting during a batch", () => {
-  it("waits and retries when the gateway refuses a call outright, so a task is not left paused", async () => {
-    const { invoker, callTool, specs } = makeInvoker([{ id: "live", enabled: true }]);
+  it("waits and retries when the gateway refuses a call outright, during resume", async () => {
+    const { invoker, callTool, specs } = makeInvoker([{ id: "live" }]);
     const inner = callTool.getMockImplementation()!;
     let refusals = 2;
     callTool.mockImplementation(async (name: string, args: Record<string, any>) => {
@@ -224,8 +195,8 @@ describe("rate limiting during a batch", () => {
       return inner(name, args);
     });
     const waits: number[] = [];
-    const out = await run(invoker, { sets: [parseFieldSet("exec.buy.fee.slippage_bps=1500")], apply: true, sleep: async (ms) => { waits.push(ms); } });
-    expect(out.data).toMatchObject({ changed: 1, failed: 0, results: [{ task_id: "live", result: "changed", resumed: true }] });
+    const out = await run(invoker, { action: "resume", apply: true, sleep: async (ms) => { waits.push(ms); } });
+    expect(out.data).toMatchObject({ changed: 1, failed: 0, results: [{ task_id: "live", result: "changed" }] });
     expect(waits).toEqual([5000, 10000]);
     expect(specs.get("live")!.enabled).toBe(true);
   });
