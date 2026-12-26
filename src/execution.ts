@@ -1,3 +1,4 @@
+import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { TaskResult } from "./taskBatch.js";
 import type { CachedTool } from "./cache.js";
 import { PKG_NAME, PKG_VERSION } from "./config.js";
@@ -22,8 +23,8 @@ function isToolNotFoundText(text: string): boolean {
   return (lower.includes("tool") && lower.includes("not found")) || lower.includes("unknown tool");
 }
 
-function isInputValidationErrorText(text: string): boolean {
-  return text.startsWith("MCP error -32602");
+export function isInputValidationErrorText(text: string): boolean {
+  return text.startsWith("MCP error -32602") || text.startsWith("Input validation error: Invalid arguments for tool ");
 }
 
 export function formatMissingPermissionMessage(operation: string): string {
@@ -163,6 +164,7 @@ function summarizeTaskList(envelope: { response?: unknown }): unknown {
   const response = envelope.response as { data?: unknown; meta?: { next_cursor?: unknown } } | undefined;
   if (!Array.isArray(response?.data)) return undefined;
   const tasks = response.data.map((task: Record<string, unknown>) => {
+    const engine = task.engine as { sync_state?: string; error_code?: string } | undefined;
     const runState = task.run_state as { state?: unknown; reason?: unknown } | undefined;
     return {
       task_id: task.task_id,
@@ -173,6 +175,8 @@ function summarizeTaskList(envelope: { response?: unknown }): unknown {
       spec_hash: task.spec_hash,
       run_state: runState?.state,
       run_reason: runState?.reason ?? null,
+      sync_state: engine?.sync_state ?? null,
+      sync_error: engine?.error_code ?? null,
       labels: task.labels,
       updated_at: task.updated_at,
     };
@@ -186,39 +190,59 @@ interface BatchItem {
   code?: string;
   version?: number;
   sync_state?: string;
+  changes?: unknown[];
+  labels?: { status_code: number; code?: string };
 }
 
-function classifyBatchItem(item: BatchItem): TaskResult {
+function classifyBatchItem(item: BatchItem, requestedLabels = false): TaskResult {
   if (item.code === "unknown" || item.status_code >= 500) return { ...item, result: "unknown" };
-  return { ...item, result: item.status_code >= 400 ? "failed" : "changed" };
+  if (item.status_code >= 400) return { ...item, result: "failed" };
+  if (item.labels) {
+    if (item.labels.code === "unknown" || item.labels.status_code >= 500) return { ...item, result: "labels_unknown" };
+    if (item.labels.status_code >= 400) return { ...item, result: "labels_failed" };
+  }
+  const unchanged = !requestedLabels && !item.labels && Array.isArray(item.changes) && item.changes.length === 0;
+  return { ...item, result: unchanged ? "unchanged" : "changed" };
 }
 
-export function batchTaskResults(response: unknown, items?: { id: string }[]): TaskResult[] {
+export function batchTaskResults(
+  response: unknown, items?: { id: string; labels?: unknown }[], operation?: string,
+): TaskResult[] {
   const results = (response as { data?: { results?: BatchItem[] } } | null)?.data?.results;
   if (!items) {
     // Search results and other unrelated arrays also use data.results.
     if (!Array.isArray(results) || !results.every(item =>
       item !== null && typeof item === "object" && typeof item.status_code === "number"
     )) return [];
-    return results.map(classifyBatchItem);
+    return results.map(item => classifyBatchItem(item));
   }
-  // Strategy batch transitions promise one result per request item in order, including duplicate IDs.
-  return items.map(({ id }, index) => {
-    const item = results?.[index];
-    if (!item || item.id !== id) return { id, result: "unknown" };
-    return classifyBatchItem(item);
+  // Update IDs are unique. A missing result must not hide a later refusal.
+  // Transitions can repeat an ID and must keep positional matching.
+  const byId = operation === "batchUpdateStrategyTasks" && Array.isArray(results)
+    ? new Map(results.map(item => [item?.id, item]))
+    : undefined;
+  return items.map(({ id, labels }, index) => {
+    const item = byId ? byId.get(id) : results?.[index];
+    if (!item || item.id !== id || typeof item.status_code !== "number") return { id, result: "unknown" };
+    return classifyBatchItem(item, labels !== undefined);
   });
 }
 
 export function batchErrorUnknown(err: unknown): boolean {
+  if (err instanceof StreamableHTTPError && err.code !== undefined && err.code >= 400 && err.code < 500) return false;
   return !(err instanceof PreSendError || (err instanceof Error && isInputValidationErrorText(err.message)));
 }
 
 export function taskResultCounts(results: TaskResult[]) {
   const count = (kind: TaskResult["result"]) => results.filter(item => item.result === kind).length;
-  const failed = count("failed") + count("changed_left_paused");
+  const failed = count("failed");
   const unknown = count("unknown");
-  return { changed: count("changed"), failed, unknown, exitCode: unknown ? 2 : failed ? 1 : 0 };
+  const labels_failed = count("labels_failed");
+  const labels_unknown = count("labels_unknown");
+  return {
+    changed: count("changed"), unchanged: count("unchanged"), failed, unknown, labels_failed, labels_unknown,
+    exitCode: unknown || labels_unknown ? 2 : failed || labels_failed ? 1 : 0,
+  };
 }
 
 export async function executeCall(
@@ -237,7 +261,7 @@ export async function executeCall(
       },
     };
   }
-  const batch = operation === "batchPauseStrategyTasks" || operation === "batchResumeStrategyTasks";
+  const batch = operation === "batchUpdateStrategyTasks" || operation === "batchPauseStrategyTasks" || operation === "batchResumeStrategyTasks";
   let invoked;
   try {
     invoked = await invokeTool(invoker, operation, args);
@@ -252,7 +276,7 @@ export async function executeCall(
   const envelope = asEnvelope(payload);
   if (envelope?.status === 200 && !result!.isError) {
     const items = batch ? (args.body as { items: { id: string }[] }).items : undefined;
-    const outcomes = batchTaskResults(envelope.response, items);
+    const outcomes = batchTaskResults(envelope.response, items, operation);
     if (outcomes.length) return { exitCode: taskResultCounts(outcomes).exitCode, data: payload };
   } else if (batch) {
     const unknown = envelope ? envelope.status >= 500 : !result!.isError;

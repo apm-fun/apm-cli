@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { parseFieldSet, type FieldSet, type TaskSelection } from "./taskMany.js";
+import type { TaskSelection } from "./taskMany.js";
+import { parseFieldSet, type FieldSet, type Change } from "./fieldSet.js";
+import type { Feedback } from "./feedback.js";
 
 export const MCP_OPS = {
   taskCreate: "createStrategyTask",
@@ -20,6 +22,8 @@ export const MCP_OPS = {
   taskPerformanceMany: "queryStrategyTaskPerformance",
   taskVersions: "listStrategyTaskVersions",
   taskVersion: "getStrategyTaskVersion",
+  taskBatchUpdate: "batchUpdateStrategyTasks",
+  feedback: "submitFeedback",
   taskBatchPause: "batchPauseStrategyTasks",
   walletList: "listWallets",
   orderPlace: "placeCellOrder",
@@ -35,6 +39,14 @@ export interface PerformanceQuery {
   limit?: number;
 }
 
+export interface ReviewedTask {
+  task_id: string;
+  name?: string;
+  chain?: string;
+  if_match: string;
+  changes: Pick<Change, "path" | "after">[];
+}
+
 export type ParsedCliCommand =
   | { kind: "help" }
   | { kind: "version" }
@@ -48,7 +60,9 @@ export type ParsedCliCommand =
   | ({ kind: "task_performance_many" } & PerformanceQuery)
   | { kind: "task_get"; operation: string; id: string }
   | { kind: "task_patch"; operation: string; id: string; ifMatch: string; patch: Record<string, unknown> }
-  | { kind: "task_swap_wallet"; from: string; to: string; chain?: string; label?: string; apply: boolean }
+  | { kind: "task_swap_wallet"; from: string; to: string; chain?: string; label?: string }
+  | { kind: "task_batch_update"; tasks: ReviewedTask[] }
+  | { kind: "feedback"; feedback: Feedback; apply: boolean }
   | { kind: "task_many"; action: "patch" | "pause" | "resume"; select: TaskSelection; sets: FieldSet[]; apply: boolean }
   | { kind: "order_place"; operation: string; chain: string; side: "buy" | "sell"; requestId: string; body: Record<string, unknown> }
   | { kind: "order_cancel"; operation: string; chain: string; orderId: string };
@@ -60,6 +74,10 @@ export interface ParseDependencies {
 }
 
 const FLAG_OPTIONS = {
+  type: { type: "string" },
+  title: { type: "string" },
+  body: { type: "string" },
+  tool: { type: "string" },
   headless: { type: "boolean" },
   refresh: { type: "boolean" },
   "close-position": { type: "boolean" },
@@ -114,21 +132,19 @@ async function readAllStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+async function loadText(spec: string, deps: ParseDependencies): Promise<string> {
+  if (spec === "-") return (deps.readStdin ?? readAllStdin)();
+  if (!spec.startsWith("@")) return spec;
+  const filePath = spec.slice(1);
+  if (!filePath) throw new Error("Invalid @file path: filename is empty");
+  return deps.readFile ? deps.readFile(filePath) : fs.readFile(filePath, "utf8");
+}
+
 export async function loadJsonObject(
   spec: string,
   deps: ParseDependencies = {},
 ): Promise<Record<string, unknown>> {
-  let raw: string;
-  if (spec === "-") {
-    raw = await (deps.readStdin ?? readAllStdin)();
-  } else if (spec.startsWith("@")) {
-    const filePath = spec.slice(1);
-    if (!filePath) throw new Error("Invalid --json @file path: filename is empty");
-    raw = await (deps.readFile ?? ((p) => fs.readFile(p, "utf8")))(filePath);
-  } else {
-    raw = spec;
-  }
-
+  const raw = await loadText(spec, deps);
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -237,9 +253,24 @@ const performanceMany: SubcommandBuilder = async (_arg, values) => {
   };
 };
 
+async function applyPreview(action: string, values: FlagValues, deps: ParseDependencies): Promise<ParsedCliCommand> {
+  const source = values.json;
+  if (!values.apply || typeof source !== "string" || !(source === "-" || source.startsWith("@")) ||
+      Object.keys(values).some(key => key !== "apply" && key !== "json")) {
+    throw new Error(`Use 'task ${action} --apply --json <@file|->' with the saved preview only. Selectors, --set, --from and --to belong to preview.`);
+  }
+  const { tasks } = await loadJsonObject(source, deps);
+  if (!Array.isArray(tasks) || !tasks.every(task =>
+    typeof task?.task_id === "string" && typeof task.if_match === "string" &&
+    Array.isArray(task.changes) && task.changes.length &&
+    task.changes.every((change: Partial<Change>) => typeof change?.path === "string" && Object.hasOwn(change, "after"))
+  )) throw new Error("Invalid preview: expected tasks with task_id, if_match and nonempty changes containing path and after.");
+  return { kind: "task_batch_update", tasks };
+}
+
 function taskManySpec(action: "patch" | "pause" | "resume"): SubcommandBuilder {
   return async (_arg, values) => {
-    allow(values, action === "patch" ? ["set", "label", "chain", "ids", "all", "apply"] : ["label", "chain", "ids", "all", "apply"]);
+    allow(values, action === "patch" ? ["set", "label", "chain", "ids", "all"] : ["label", "chain", "ids", "all", "apply"]);
     const name = `task ${action}-many`;
     const ids = typeof values.ids === "string" ? taskIds(values.ids) : undefined;
     const select: TaskSelection = {
@@ -326,7 +357,7 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
       return { kind: "task_patch", operation: MCP_OPS.taskPatch, id, ifMatch, patch };
     },
     "swap-wallet": async (_arg, values) => {
-      allow(values, ["from", "to", "chain", "label", "apply"]);
+      allow(values, ["from", "to", "chain", "label"]);
       const usage = "apm-fun task swap-wallet --from <address> --to <address>";
       return {
         kind: "task_swap_wallet",
@@ -334,7 +365,6 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
         to: req(values.to as string | undefined, `--to <address>: ${usage}`),
         chain: (values.chain as string | undefined)?.trim() || undefined,
         label: (values.label as string | undefined)?.trim() || undefined,
-        apply: values.apply === true,
       };
     },
     "patch-many": taskManySpec("patch"),
@@ -406,6 +436,9 @@ export async function parseCliArgs(
   if (cmd in SUBCOMMANDS) {
     const group = SUBCOMMANDS[cmd]!;
     const action = req(sub, `${cmd} subcommand (${Object.keys(group).join("|")})`);
+    if (cmd === "task" && (action === "patch-many" || action === "swap-wallet") && (values.apply || values.json !== undefined)) {
+      return applyPreview(action, values, deps);
+    }
     const builder = group[action];
     if (!builder) {
       throw new Error(`Unknown ${cmd} subcommand: ${action}. Expected: ${Object.keys(group).join(", ")}.`);
@@ -414,6 +447,19 @@ export async function parseCliArgs(
   }
 
   switch (cmd) {
+    case "feedback": {
+      allow(values, ["type", "title", "body", "tool", "request-id", "apply"]);
+      const { type, title, body } = values;
+      if (typeof type !== "string") throw new Error("Missing required --type");
+      if (typeof title !== "string") throw new Error("Missing required --title");
+      if (typeof body !== "string") throw new Error("Missing required --body");
+      const feedback = {
+        type, title, body: await loadText(body, deps),
+        ...(typeof values.tool === "string" ? { tool: values.tool } : {}),
+        ...(typeof values["request-id"] === "string" ? { request_id: values["request-id"] } : {}),
+      };
+      return { kind: "feedback", feedback, apply: values.apply === true };
+    }
     case "login":
       allow(values, ["headless", "scope"]);
       return { kind: "login", headless: values.headless === true, scope: values.scope as string | undefined };

@@ -142,7 +142,8 @@ export function createMcpClient(options: {
     },
 
     async callTool(name: string, args: Record<string, unknown>): Promise<McpToolResult> {
-      return withClient(async (client) => (await client.callTool({ name, arguments: args })) as McpToolResult);
+      const options = name === "batchUpdateStrategyTasks" ? { timeout: 120_000 } : undefined;
+      return withClient(async (client) => await client.callTool({ name, arguments: args }, undefined, options) as McpToolResult);
     },
   };
 }

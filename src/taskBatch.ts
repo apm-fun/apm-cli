@@ -1,4 +1,4 @@
-import { asEnvelope, extractRawPayload, invokeTool, taskResultCounts, type ExecutionOutput } from "./execution.js";
+import { asEnvelope, batchErrorUnknown, extractRawPayload, invokeTool, taskResultCounts, type ExecutionOutput } from "./execution.js";
 import { PreSendError, type McpInvoker } from "./mcp.js";
 
 export interface TaskRow {
@@ -7,6 +7,8 @@ export interface TaskRow {
   chain: string;
   status?: string;
   version: number;
+  labels?: string[];
+  run_state?: { reason?: string | null };
   spec?: Record<string, any>;
   engine?: { sync_state?: string };
 }
@@ -14,16 +16,11 @@ export interface TaskRow {
 export interface BatchOps {
   taskList: string;
   taskGet: string;
-  taskPatch: string;
-  taskPause: string;
   taskResume: string;
 }
 
 export type Sleep = (ms: number) => Promise<void>;
 export const realSleep: Sleep = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-export const RUNNING_NOTE =
-  "Running tasks must be paused to be edited. With --apply each one is paused (positions stay open), changed, then resumed. Resuming starts a new run: follow counts, loss streaks and creator counts reset. A task that fails to resume is left paused.";
 
 const SYNC_POLLS = 30;
 const SYNC_INTERVAL_MS = 2000;
@@ -104,7 +101,7 @@ async function readTask(invoker: McpInvoker, operation: string, id: string, slee
   return { task, etag: headers.etag };
 }
 
-// Edits and resumes are accepted only once the previous write has reached the engine.
+// Resumes are accepted only once the previous write has reached the engine.
 async function waitSynced(invoker: McpInvoker, operation: string, id: string, sleep: Sleep): Promise<{ task: TaskRow; etag: string }> {
   for (let attempt = 0; ; attempt += 1) {
     const current = await readTask(invoker, operation, id, sleep);
@@ -116,75 +113,33 @@ async function waitSynced(invoker: McpInvoker, operation: string, id: string, sl
 
 export const isRunning = (task: TaskRow): boolean => task.spec?.enabled === true;
 
-/** What to do with one task, decided from its freshly read state. */
-export type Step =
-  | { skip: string }
-  | { patch: Record<string, unknown> }
-  | { transition: "resume" };
+export type TaskResult = Record<string, unknown> & {
+  result: "changed" | "unchanged" | "skipped" | "failed" | "unknown" | "labels_failed" | "labels_unknown";
+};
 
-export type TaskResult = Record<string, unknown> & { result: "changed" | "skipped" | "failed" | "unknown" | "changed_left_paused" };
+export function batchFailure(err: unknown): TaskResult {
+  const unknown = err instanceof StepError ? err.unknownOutcome : batchErrorUnknown(err);
+  return {
+    result: unknown ? "unknown" : "failed",
+    error: err instanceof Error ? err.message : String(err),
+    ...(err instanceof StepError ? { detail: err.detail } : {}),
+  };
+}
 
-/**
- * Apply one step to one task with fresh ETags. A running task is paused for a patch and resumed after it;
- * when the patch is rejected the task is resumed unchanged, so a bad value never leaves tasks stopped.
- */
-export async function applyStep(
-  invoker: McpInvoker,
-  ops: BatchOps,
-  id: string,
-  sleep: Sleep,
-  decide: (task: TaskRow) => Step | Promise<Step>,
-): Promise<TaskResult> {
-  const write = (operation: string, etag: string, body?: Record<string, unknown>) =>
-    callOk(invoker, operation, { path: { id }, headers: { "If-Match": etag }, ...(body ? { body } : {}) }, sleep);
-  // Where this task stands, so a failure says what state it was left in.
-  let state = "not changed";
-  let changed = false;
+export async function resumeTask(invoker: McpInvoker, ops: BatchOps, id: string, sleep: Sleep): Promise<TaskResult> {
   let sent = false;
   try {
-    let current = await readTask(invoker, ops.taskGet, id, sleep);
-    const step = await decide(current.task);
-    if ("skip" in step) return { result: "skipped", reason: step.skip };
-    if ("transition" in step) {
-      current = await waitSynced(invoker, ops.taskGet, id, sleep);
-      sent = true;
-      await write(ops.taskResume, current.etag);
-      return { result: "changed" };
-    }
-    const wasRunning = isRunning(current.task);
-    if (wasRunning) {
-      sent = true;
-      await write(ops.taskPause, current.etag);
-      sent = false;
-      state = "paused, not changed";
-    }
-    current = await waitSynced(invoker, ops.taskGet, id, sleep);
-    try {
-      sent = true;
-      await write(ops.taskPatch, current.etag, step.patch);
-      sent = false;
-      changed = true;
-      state = wasRunning ? "changed, left paused" : "changed";
-    } catch (err) {
-      if (wasRunning && err instanceof StepError && !err.unknownOutcome) {
-        sent = false;
-        current = await waitSynced(invoker, ops.taskGet, id, sleep);
-        await write(ops.taskResume, current.etag);
-        state = "not changed, resumed";
-      }
-      throw err;
-    }
-    if (wasRunning) {
-      current = await waitSynced(invoker, ops.taskGet, id, sleep);
-      sent = true;
-      await write(ops.taskResume, current.etag);
-    }
-    return { result: "changed", ...(wasRunning ? { resumed: true } : {}) };
+    const { task } = await readTask(invoker, ops.taskGet, id, sleep);
+    if (isRunning(task)) return { result: "skipped", reason: "already running" };
+    const { etag } = await waitSynced(invoker, ops.taskGet, id, sleep);
+    sent = true;
+    await callOk(invoker, ops.taskResume, { path: { id }, headers: { "If-Match": etag } }, sleep);
+    return { result: "changed" };
   } catch (err) {
     const outcomeUnknown = err instanceof StepError ? err.unknownOutcome : sent && !(err instanceof PreSendError);
     return {
-      result: outcomeUnknown ? "unknown" : changed ? "changed_left_paused" : "failed",
-      task_state: state,
+      result: outcomeUnknown ? "unknown" : "failed",
+      task_state: "not changed",
       error: err instanceof Error ? err.message : String(err),
       ...(err instanceof StepError ? { detail: err.detail } : {}),
     };

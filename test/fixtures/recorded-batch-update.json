@@ -1,0 +1,37 @@
+{
+  "status": 200,
+  "headers": {
+    "x-request-id": "req_example"
+  },
+  "response": {
+    "data": {
+      "results": [
+        {
+          "status_code": 200,
+          "id": "task-1",
+          "version": 4,
+          "sync_state": "synced",
+          "changes": []
+        },
+        {
+          "status_code": 412,
+          "code": "version_conflict",
+          "id": "task-2"
+        },
+        {
+          "status_code": 400,
+          "code": "invalid_path",
+          "id": "task-3"
+        },
+        {
+          "status_code": 404,
+          "code": "not_found",
+          "id": "task-4"
+        }
+      ]
+    },
+    "meta": {
+      "request_id": "req_example"
+    }
+  }
+}
