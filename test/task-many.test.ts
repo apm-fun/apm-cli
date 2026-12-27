@@ -255,6 +255,32 @@ describe("batch task transitions", () => {
     expect(result).toMatchObject({ exitCode: 0, data: { changed: count, unknown: 0, failed: 0 } });
   });
 
+  it.each([
+    ["manual", { changed: 1, results: [{ task_id: "w", result: "changed", run_reason: "manual" }, { task_id: "old", result: "skipped" }] }],
+    ["wallet_removed", { changed: 0, results: [{ task_id: "w", result: "skipped", run_reason: "wallet_removed" }, { task_id: "old", result: "skipped" }] }],
+  ])("records a system stop as the user's own and reads it back (server answers %s)", async (after, expected) => {
+    const row = (task_id: string, reason: string | null) =>
+      ({ task_id, chain: "solana", version: 7, spec: { enabled: false }, run_state: { state: "stopped", reason } });
+    const sent: unknown[] = [];
+    const out = await apply(async (name, args: any) => {
+      if (name === OPS.taskList) return ok([row("w", sent.length ? after : "wallet_removed"), row("old", null)]);
+      sent.push(args.body.items);
+      return ok({ results: [{ id: "w", status_code: 200, version: 7, sync_state: "synced" }] });
+    });
+    expect(sent).toEqual([[{ id: "w", if_match: '"7"' }]]);
+    expect(out).toMatchObject({ exitCode: 0, data: expected });
+  });
+
+  it("does not claim a recorded stop when the tasks cannot be read back", async () => {
+    let lists = 0;
+    const out = await apply(async (name) => {
+      if (name !== OPS.taskList) return ok({ results: [{ id: "w", status_code: 200, version: 7, sync_state: "synced" }] });
+      if (lists++) throw new Error("connection lost");
+      return ok([{ task_id: "w", chain: "solana", version: 7, spec: { enabled: false }, run_state: { state: "stopped", reason: "low_balance" } }]);
+    });
+    expect(out).toMatchObject({ exitCode: 2, data: { changed: 0, unknown: 1 } });
+  });
+
   const success = { id: "0", status_code: 200, version: 8, sync_state: "synced" };
   const conflict = { id: "1", status_code: 412, code: "version_conflict" };
   const unknown = { id: "2", status_code: 500, code: "unknown" };
