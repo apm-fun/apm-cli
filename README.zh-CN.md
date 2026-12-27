@@ -151,7 +151,7 @@ npx -y @apm-fun/cli@0.3.0 task pause <task_id> --if-match "<etag>" [--close-posi
 npx -y @apm-fun/cli@0.3.0 task delete <task_id> --if-match "<etag>"
 ```
 
-- 用 `task pause` 暂停 Hyperliquid 任务时，必须明确选择 `--keep-position` 保留仓位或 `--close-position` 平仓。其他链默认保留仓位。给 `pause` 或 `delete` 加 `--close-position` 时，必须单独确认。
+- 用 `task pause` 暂停 Hyperliquid 任务时，必须明确选择 `--keep-position`（保留仓位并转为手动，任务不再管理）或 `--close-position`（平仓）。其他链默认保留仓位。给 `pause` 或 `delete` 加 `--close-position` 时，必须单独确认。
 - 遇到 `412 Precondition Failed` 时，重新 `task get`、对比差异并确认后再用新 ETag 提交。
 - `labels` 不受 ETag 版本保护，只有用户明确要求修改时才提交。
 
@@ -170,7 +170,7 @@ npx -y @apm-fun/cli@0.3.0 task patch-many --label alpha --set exec.buy.fee.slipp
 npx -y @apm-fun/cli@0.3.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
 ```
 
-- 运行中的任务会先暂停、修改、再恢复。恢复后任务开始新一轮运行，跟买次数、连亏计数、创建者计数会重置。
+- 运行中的任务会先暂停、修改、再恢复。恢复后任务开始新一轮运行，跟买次数、连亏计数、创建者计数会重置。运行中的 Hyperliquid 任务直接修改、不暂停，因为一暂停，它的仓位就会转为手动仓位。`pause-many` 暂停它们时也会这样。
 - 新值会先交给服务端校验，通过后才动任务。已经是这个值的任务、没有这个字段的任务会列在跳过清单里。
 - 先预览并确认再执行 `pause-many --apply`。每批最多暂停 100 个运行中的任务，使用列表版本生成带引号的 ETag（如 `"7"`）。旧网关缺少批量操作时会明确报错。遇到版本冲突或结果未知，先用 `task get <id>` 核实状态。
 - 通用 `call` 保留原始响应。任何操作在 HTTP 200 且工具未报错时，只要 `response.data.results` 是非空数组且每项都有数字类型的 `status_code`，就按逐项结果设置退出码。任一项的 `code` 为 `unknown` 或状态码 ≥ 500，退出 `2`。否则，有状态码 ≥ 400 的项就退出 `1`，其余情况退出 `0`，包括 202。策略任务批量暂停或恢复时，请求中的任务缺少对应结果也退出 `2`。

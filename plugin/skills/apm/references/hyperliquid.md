@@ -42,7 +42,7 @@ Generate and save one unique `request_id` and the parameters per transfer. On a 
 
 ### Deposit
 
-Check that withdrawals are enabled on the APM account. MCP deposits require no per-call code. Tell the user to deposit only what they plan to trade.
+Ask the user to confirm on the website that withdrawals are enabled on the APM account. MCP deposits require no per-call code. Tell the user to deposit only what they plan to trade.
 
 Confirm the source chain, owned custodial wallet, native amount and destination HL account explicitly. This moves real funds immediately via Relay. Use SOL for `solana`, BNB for `bsc` or ETH for `robinhood`. Check status until credited.
 
@@ -56,7 +56,7 @@ npx -y @apm-fun/cli@0.3.0 call getPerpDeposit --json '{"path":{"deposit_id":"<de
 
 APM withdrawal access need not be enabled. Confirm the HL account, USDC amount, destination chain (`solana|bsc|robinhood`) and recipient explicitly.
 
-- Use the owner's active APM wallets directly once any 24-hour hold after creation, import or reactivation ends. Eligible first wallets and existing wallets without a hold can receive immediately.
+- The owner's active APM wallets can receive directly. One created, imported or reactivated within the last 24 hours may be refused: wait or whitelist it.
 - Every other address, including a wallet still on hold, must be on the active destination whitelist. Have the owner add it on the website under **Wallets → Withdraw → Addresses**. New entries take effect after 3 hours. Older single-channel entries retain their 24-hour wait.
 
 Give the owner the returned `sign_url`. On the website they verify a recent login, enter an authenticator code and, for large amounts, a trusted channel code, then sign within the signing window. Nothing moves before signing. Check status before reporting completion.

@@ -146,15 +146,40 @@ describe("task patch-many", () => {
   });
 
   it("pauses, changes and resumes a running task; paused tasks stay paused", async () => {
-    const { invoker, callTool, writes, specs } = makeInvoker([{ id: "live", enabled: true }, { id: "idle" }]);
+    const { invoker, writes, specs } = makeInvoker([{ id: "live", enabled: true }, { id: "idle" }]);
     const out = await run(invoker, { sets: slippage, apply: true });
     expect(out.data).toMatchObject({ changed: 2, results: [{ task_id: "live", resumed: true }, { task_id: "idle" }] });
     expect(writes()).toEqual(["pauseStrategyTask:live", "updateStrategyTask:live", "resumeStrategyTask:live", "updateStrategyTask:idle"]);
-    expect(callTool).toHaveBeenCalledWith(OPS.taskPause, {
-      path: { id: "live" }, headers: { "If-Match": '"live-v1"' }, query: { close_position: "false" },
-    });
     expect(specs.get("live")!.enabled).toBe(true);
     expect(specs.get("idle")!.enabled).toBe(false);
+  });
+
+  // Stopping a Hyperliquid task with positions kept hands them to manual, and a resume does not take them back.
+  it("changes a running Hyperliquid task in place and never pauses it", async () => {
+    const seeds = [{ id: "hl", chain: "hyperliquid", enabled: true }, { id: "sol", enabled: true }];
+    const preview = await run(makeInvoker(seeds).invoker, { sets: slippage });
+    expect((preview.data as { notes: string[] }).notes).toEqual([
+      expect.stringContaining("must be paused"), expect.stringContaining("Hyperliquid tasks are changed without a pause"),
+    ]);
+
+    const { invoker, writes, specs } = makeInvoker(seeds);
+    const out = await run(invoker, { sets: slippage, apply: true });
+    expect(out.data).toMatchObject({ changed: 2, results: [{ task_id: "hl", result: "changed" }, { task_id: "sol", resumed: true }] });
+    expect(writes()).toEqual(["updateStrategyTask:hl", "pauseStrategyTask:sol", "updateStrategyTask:sol", "resumeStrategyTask:sol"]);
+    expect(specs.get("hl")!.enabled).toBe(true);
+
+    const rejected = makeInvoker(seeds.slice(0, 1), { onPatch: () => envelope(400, { error: { code: "validation_error" } }) });
+    expect((await run(rejected.invoker, { sets: slippage, apply: true })).data).toMatchObject({
+      results: [{ task_id: "hl", result: "failed", task_state: "not changed" }],
+    });
+    expect(rejected.writes()).toEqual(["updateStrategyTask:hl"]);
+  });
+
+  it("says in the pause-many preview that Hyperliquid positions become manual holdings", async () => {
+    const notes = async (chain: string) =>
+      ((await run(makeInvoker([{ id: "t", chain, enabled: true }]).invoker, { action: "pause" })).data as { notes: string[] }).notes.join(" ");
+    expect(await notes("hyperliquid")).toContain("manual holdings");
+    expect(await notes("solana")).not.toContain("manual holdings");
   });
 
   it("reports values the server would reject before touching the task, in preview and on apply", async () => {

@@ -1,7 +1,7 @@
 import { batchErrorUnknown, batchTaskResults, type ExecutionOutput } from "./execution.js";
 import type { McpInvoker } from "./mcp.js";
 import {
-  applyStep, callOk, isRunning, listAllTasks, realSleep, RUNNING_NOTE, StepError, stepErrorOutput, summarize,
+  applyStep, callOk, HL_EDIT_NOTE, isRunning, listAllTasks, realSleep, RUNNING_NOTE, StepError, stepErrorOutput, summarize,
   type BatchOps, type Sleep, type Step, type TaskResult, type TaskRow,
 } from "./taskBatch.js";
 
@@ -137,14 +137,20 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
         invalid.push({ ...base(task), error: err.message, detail: err.detail });
       }
     }
+    const runsOnHl = (item: Record<string, unknown>) => item.running === true && item.chain === "hyperliquid";
+    const hasHl = plan.some(runsOnHl);
     const notes =
       action === "resume"
         ? ["Resuming starts automated real-money trading on every listed task, and starts a new run: follow counts, loss streaks and creator counts reset."]
         : action === "pause"
-          ? ["Pausing stops new buys. Positions stay open and exit orders already placed keep working."]
-          : plan.some((item) => item.running === true)
-            ? [RUNNING_NOTE]
-            : [];
+          ? [
+              "Pausing stops new buys. Positions stay open and exit orders already placed keep working.",
+              ...(hasHl ? ["On Hyperliquid, open positions become manual holdings that the task no longer manages, even after a resume. To close them instead, use 'task pause <id> --close-position' for each task."] : []),
+            ]
+          : [
+              ...(plan.some((item) => item.running === true && !runsOnHl(item)) ? [RUNNING_NOTE] : []),
+              ...(hasHl ? [HL_EDIT_NOTE] : []),
+            ];
     return {
       exitCode: invalid.length ? 1 : 0,
       data: {
