@@ -1,6 +1,6 @@
 # APM recipes
 
-Prefix each command with `npx -y @apm-fun/cli@0.2.0`. For named tools inspect `schema <operation>` and use `call <operation> --json @args.json`. Read tool data under `response.data`. The CLI prints `task get` data under `task.data` and `task performance-many` results directly.
+Prefix each command with `npx -y @apm-fun/cli@0.3.0`. For named tools inspect `schema <operation>` and use `call <operation> --json @args.json`. Read tool data under `response.data`. The CLI prints `task get` data under `task.data` and `task performance-many` results directly.
 
 Use granted tools only. Mark missing checks **not checked** and stop before a write if a prerequisite is unavailable. On HTTP 429 wait for `Retry-After`. The [Skill confirmation rules](../SKILL.md) apply to every write.
 

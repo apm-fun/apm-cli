@@ -14,7 +14,7 @@
 npx skills add apm-fun/apm-cli
 ```
 
-The Skill invokes the CLI via `npx -y @apm-fun/cli@0.2.0 ...`, so it works in fresh agent sessions without a global install.
+The Skill invokes the CLI via `npx -y @apm-fun/cli@0.3.0 ...`, so it works in fresh agent sessions without a global install.
 
 ### Optional Global CLI Install
 
@@ -35,26 +35,26 @@ This repository ships `.claude-plugin/marketplace.json` and `plugin/.claude-plug
 Authenticate once using OAuth 2.0 discovery (`WWW-Authenticate: Bearer resource_metadata=...`), Dynamic Client Registration, PKCE (S256), and a `127.0.0.1` loopback callback:
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 login
+npx -y @apm-fun/cli@0.3.0 login
 ```
 
 On headless machines without a browser, print the authorization URL and paste the redirect URL back:
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 login --headless
+npx -y @apm-fun/cli@0.3.0 login --headless
 ```
 
 Check login state, URL match, and granted scopes (account identity is determined by your wallets via `call listWallets`):
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 status
-npx -y @apm-fun/cli@0.2.0 call listWallets
+npx -y @apm-fun/cli@0.3.0 status
+npx -y @apm-fun/cli@0.3.0 call listWallets
 ```
 
 Log out and remove local credentials:
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 logout
+npx -y @apm-fun/cli@0.3.0 logout
 ```
 
 ## Reproducible Examples
@@ -63,44 +63,44 @@ npx -y @apm-fun/cli@0.2.0 logout
 
 ```bash
 # 1. Inspect available wallets
-npx -y @apm-fun/cli@0.2.0 call listWallets
+npx -y @apm-fun/cli@0.3.0 call listWallets
 
 # 2. Fetch live server examples (returns an envelope; take one example's `request` object as draft.json)
-npx -y @apm-fun/cli@0.2.0 task example --chain solana --kind wallet_copy
+npx -y @apm-fun/cli@0.3.0 task example --chain solana --kind wallet_copy
 
 # 3. Edit draft.json with your wallet, target wallet, amount, and slippage, then validate
-npx -y @apm-fun/cli@0.2.0 task validate --json @draft.json
+npx -y @apm-fun/cli@0.3.0 task validate --json @draft.json
 
 # 4. Create the task (always created paused; prints idempotency_key for safe retries)
-npx -y @apm-fun/cli@0.2.0 task create --json @draft.json
+npx -y @apm-fun/cli@0.3.0 task create --json @draft.json
 
 # 5. Read ETag, review parameters, and confirm before starting live 24/7 execution
-npx -y @apm-fun/cli@0.2.0 task get <task_id>
-npx -y @apm-fun/cli@0.2.0 task resume <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task get <task_id>
+npx -y @apm-fun/cli@0.3.0 task resume <task_id> --if-match "<etag>"
 ```
 
-> Copy trading by **FOMO handle** uses `createCopyTradeConfig` instead of generic strategy tasks (`npx -y @apm-fun/cli@0.2.0 schema createCopyTradeConfig`).
+> Copy trading by **FOMO handle** uses `createCopyTradeConfig` instead of generic strategy tasks (`npx -y @apm-fun/cli@0.3.0 schema createCopyTradeConfig`).
 
 ### 2. Inspect a Strategy Task's Performance and Results
 
 ```bash
 # List tasks (short summary per task; add --full for complete specs) and read one task with its ETag
-npx -y @apm-fun/cli@0.2.0 task list
-npx -y @apm-fun/cli@0.2.0 task get <task_id>
+npx -y @apm-fun/cli@0.3.0 task list
+npx -y @apm-fun/cli@0.3.0 task get <task_id>
 
 # Inspect performance, trades, orders, and positions for the task
-npx -y @apm-fun/cli@0.2.0 task performance <task_id>
-npx -y @apm-fun/cli@0.2.0 task trades <task_id> --page 1 --limit 20
-npx -y @apm-fun/cli@0.2.0 task orders <task_id> --limit 20
-npx -y @apm-fun/cli@0.2.0 task positions <task_id>
+npx -y @apm-fun/cli@0.3.0 task performance <task_id>
+npx -y @apm-fun/cli@0.3.0 task trades <task_id> --page 1 --limit 20
+npx -y @apm-fun/cli@0.3.0 task orders <task_id> --limit 20
+npx -y @apm-fun/cli@0.3.0 task positions <task_id>
 ```
 
 #### Compare tasks and inspect historical configurations
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task performance-many --all --window 1d --sort window_realized_desc --limit 20
-npx -y @apm-fun/cli@0.2.0 task versions <id>
-npx -y @apm-fun/cli@0.2.0 task version <id> <spec_hash>
+npx -y @apm-fun/cli@0.3.0 task performance-many --all --window 1d --sort window_realized_desc --limit 20
+npx -y @apm-fun/cli@0.3.0 task versions <id>
+npx -y @apm-fun/cli@0.3.0 task version <id> <spec_hash>
 ```
 
 - Choose one of `--ids <id,id>`, `--label <label>`, `--group <id>` or `--all`. Add `--chain` to narrow the selection. Only explicit IDs can include deleted tasks. Only `--label` and `--all` page through the task list. For `--group`, the server includes current and recently removed members in one query. Each batch of up to 2,000 IDs uses one performance call and one analytics charge. The summary covers all batches. The CLI sorts combined rows before applying `--limit`. Omit it for all tasks with fills.
@@ -112,28 +112,28 @@ npx -y @apm-fun/cli@0.2.0 task version <id> <spec_hash>
 
 ```bash
 # 1. Check live order status first to verify it is not a TP/SL protection order
-npx -y @apm-fun/cli@0.2.0 order status <order_id> --chain solana
+npx -y @apm-fun/cli@0.3.0 order status <order_id> --chain solana
 
 # 2. Cancel the order on the same chain
-npx -y @apm-fun/cli@0.2.0 order cancel <order_id> --chain solana
+npx -y @apm-fun/cli@0.3.0 order cancel <order_id> --chain solana
 ```
 
 ### 4. Hyperliquid Account and Orders
 
 With `portfolio:read`, use [Hyperliquid queries](plugin/skills/apm/references/hyperliquid.md#markets-traders-and-account-history) to browse perp markets and the leaderboard, look up any trader by address and review your account history.
 
-Check `npx -y @apm-fun/cli@0.2.0 call getPerpAccount`. If `data` is `null`, inspect `npx -y @apm-fun/cli@0.2.0 schema openPerpAccount`. Opening an account creates a user-owned Privy wallet with a key you can export on the website. APM's trading agent can trade, cancel and set leverage but cannot withdraw. You also authorize a platform fee up to 1% and USDC transfers to the APM settlement address.
+Check `npx -y @apm-fun/cli@0.3.0 call getPerpAccount`. If `data` is `null`, inspect `npx -y @apm-fun/cli@0.3.0 schema openPerpAccount`. Opening an account creates a user-owned Privy wallet with a key you can export on the website. APM's trading agent can trade, cancel and set leverage but cannot withdraw. You also authorize a platform fee up to 1% and USDC transfers to the APM settlement address.
 
 > No platform fee for now. Later, about 0.05% on perps and 0.1% on spot sells. The 1% you approve is only a cap.
 
-Only after explicit confirmation, use `npx -y @apm-fun/cli@0.2.0 call openPerpAccount`. The first deposit to a new address pays a 1 USDC Hyperliquid activation fee. See [funding and leverage](plugin/skills/apm/references/hyperliquid.md).
+Only after explicit confirmation, use `npx -y @apm-fun/cli@0.3.0 call openPerpAccount`. The first deposit to a new address pays a 1 USDC Hyperliquid activation fee. See [funding and leverage](plugin/skills/apm/references/hyperliquid.md).
 
 Use the account `address` as `wallet`. Review the [order examples](plugin/skills/apm/references/orders.md#hyperliquid) and confirm each action. A perp sell can open a short unless reduce-only. Cancelling also removes attached take-profit and stop-loss orders.
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 schema placeHLOrder
-npx -y @apm-fun/cli@0.2.0 order buy --chain hyperliquid --json @order.json
-npx -y @apm-fun/cli@0.2.0 order status <order_id> --chain hyperliquid
+npx -y @apm-fun/cli@0.3.0 schema placeHLOrder
+npx -y @apm-fun/cli@0.3.0 order buy --chain hyperliquid --json @order.json
+npx -y @apm-fun/cli@0.3.0 order status <order_id> --chain hyperliquid
 ```
 
 An answer with `status: "failed"` exits 1: nothing executed, though leverage sent with the order may have changed. If live status shows `outcome_unknown: true`, do not re-place the order.
@@ -145,10 +145,10 @@ For [Hyperliquid copy tasks](plugin/skills/apm/references/strategy-tasks.md#hype
 `task patch`, `task pause`, `task resume`, and `task delete` all require `--if-match <etag>` from `task get` and never re-read behind your back. `task patch` sends only the fields in `--json` as `body` (RFC 7386 Merge Patch; `null` deletes a field):
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task get <task_id>
-npx -y @apm-fun/cli@0.2.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Solana Copy v2"}'
-npx -y @apm-fun/cli@0.2.0 task pause <task_id> --if-match "<etag>"
-npx -y @apm-fun/cli@0.2.0 task delete <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task get <task_id>
+npx -y @apm-fun/cli@0.3.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Solana Copy v2"}'
+npx -y @apm-fun/cli@0.3.0 task pause <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task delete <task_id> --if-match "<etag>"
 ```
 
 - On `412 Precondition Failed`, re-read with `task get`, inspect the diff, and confirm before retrying with the new ETag.
@@ -157,16 +157,16 @@ npx -y @apm-fun/cli@0.2.0 task delete <task_id> --if-match "<etag>"
 ### Changing, pausing or resuming many tasks
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.2.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.2.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
 ```
 
 `--set` takes a dotted path inside the task spec, as `task get` shows it, and a value. Without `--apply` the command only prints what would change, with the value before and after for every task:
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
-npx -y @apm-fun/cli@0.2.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
+npx -y @apm-fun/cli@0.3.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
+npx -y @apm-fun/cli@0.3.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
 ```
 
 - Running tasks are paused, changed, then resumed. Resuming starts a new run: follow counts, loss streaks and creator counts reset.
@@ -181,8 +181,8 @@ npx -y @apm-fun/cli@0.2.0 task patch-many --chain solana --set strategies.0.entr
 `task swap-wallet` replaces one custodial execution wallet with another on every task that uses it. Without `--apply` it only prints what would change:
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
-npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> --apply
+npx -y @apm-fun/cli@0.3.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
+npx -y @apm-fun/cli@0.3.0 task swap-wallet --from <old_address> --to <new_address> --apply
 ```
 
 - Running tasks are paused, changed, then resumed, because wallets can only be edited while a task is paused. Resuming starts a new run: follow counts, loss streaks and creator counts reset. A task that cannot be resumed is left paused and reported.

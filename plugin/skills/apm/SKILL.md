@@ -1,7 +1,7 @@
 ---
 name: apm
 description: Configure and manage 24/7 on-chain trading strategy tasks (wallet copy, snipe, X/Pump.fun/fomo.family callouts) on solana, bsc, and robinhood, inspect task trades/orders/positions/performance, and place or cancel spot orders on APM via @apm-fun/cli. Open a Hyperliquid account, deposit or withdraw funds, trade perps with leverage or spot, and manage Hyperliquid copy-trading tasks. Use when automating on-chain trading, setting up copy trading or sniping, checking strategy performance, or trading tokens on APM.
-version: 0.2.0
+version: 0.3.0
 metadata:
   openclaw:
     requires:
@@ -12,7 +12,7 @@ metadata:
 
 # APM
 
-Always run CLI commands as `npx -y @apm-fun/cli@0.2.0 ...` (never assume a global binary). Never set `APM_MCP_URL` or read `~/.config/apm-fun/credentials.json`.
+Always run CLI commands as `npx -y @apm-fun/cli@0.3.0 ...` (never assume a global binary). Never set `APM_MCP_URL` or read `~/.config/apm-fun/credentials.json`.
 
 ## Rules
 
@@ -34,18 +34,18 @@ For Hyperliquid, check [account and funding](references/hyperliquid.md) first. U
 
 For Solana, BSC and Robinhood:
 
-1. Auth & wallets: `npx -y @apm-fun/cli@0.2.0 status`, `npx -y @apm-fun/cli@0.2.0 call listWallets`.
-2. Template: `npx -y @apm-fun/cli@0.2.0 task example --chain <solana|bsc|robinhood> --kind <wallet_copy|snipe|x_callout|pump_callout|fomo_callout>` — returns an envelope; take one example's `request` object as the draft.
-3. Edit & check drafts: `npx -y @apm-fun/cli@0.2.0 task validate --json @draft.json`.
-4. Create paused (`enabled: false`): `npx -y @apm-fun/cli@0.2.0 task create --json @draft.json` (prints `idempotency_key` for safe retries).
-5. Recap & confirm, read ETag via `task get <id>`, then start: `npx -y @apm-fun/cli@0.2.0 task resume <id> --if-match "<etag>"`.
+1. Auth & wallets: `npx -y @apm-fun/cli@0.3.0 status`, `npx -y @apm-fun/cli@0.3.0 call listWallets`.
+2. Template: `npx -y @apm-fun/cli@0.3.0 task example --chain <solana|bsc|robinhood> --kind <wallet_copy|snipe|x_callout|pump_callout|fomo_callout>` — returns an envelope; take one example's `request` object as the draft.
+3. Edit & check drafts: `npx -y @apm-fun/cli@0.3.0 task validate --json @draft.json`.
+4. Create paused (`enabled: false`): `npx -y @apm-fun/cli@0.3.0 task create --json @draft.json` (prints `idempotency_key` for safe retries).
+5. Recap & confirm, read ETag via `task get <id>`, then start: `npx -y @apm-fun/cli@0.3.0 task resume <id> --if-match "<etag>"`.
 
 ## Commands
 
-- Auth: `npx -y @apm-fun/cli@0.2.0 login [--headless]` | `status` | `logout`
-- Generic: `npx -y @apm-fun/cli@0.2.0 ops [keyword]` | `schema <op>` | `call <op> --json <@file|-|inline>`
-- Tasks: `npx -y @apm-fun/cli@0.2.0 task example|validate|create|get|list|patch|patch-many|pause-many|resume-many|swap-wallet|pause|resume|delete|trades|orders|positions|performance|performance-many|versions|version`
-- Orders: `npx -y @apm-fun/cli@0.2.0 order buy|sell|cancel|status --chain <solana|bsc|robinhood|hyperliquid>`
+- Auth: `npx -y @apm-fun/cli@0.3.0 login [--headless]` | `status` | `logout`
+- Generic: `npx -y @apm-fun/cli@0.3.0 ops [keyword]` | `schema <op>` | `call <op> --json <@file|-|inline>`
+- Tasks: `npx -y @apm-fun/cli@0.3.0 task example|validate|create|get|list|patch|patch-many|pause-many|resume-many|swap-wallet|pause|resume|delete|trades|orders|positions|performance|performance-many|versions|version`
+- Orders: `npx -y @apm-fun/cli@0.3.0 order buy|sell|cancel|status --chain <solana|bsc|robinhood|hyperliquid>`
 - Hyperliquid: use `schema <op>` then `call <op>` for [accounts, funding, markets, the leaderboard, trader lookup, account history, leverage and copy records](references/hyperliquid.md). Discover reads with `ops Perp`.
 
 For any `call` operation with an HTTP 200 tool success and nonempty `response.data.results` containing a numeric `status_code` on every item, inspect the raw results. Exit `2` means an item has `code="unknown"` or status ≥ 500. Otherwise exit `1` means an item has status ≥ 400. Exit `0` includes 202. Missing strategy batch pause or resume results also mean exit `2`.
@@ -54,8 +54,8 @@ For multiple tasks use `task performance-many`. Flag degraded chains. Window rea
 
 ## Exceptions
 
-- **FOMO-handle copy trading** (copying a FOMO user's own trades, not `fomo_callout`): Use `createCopyTradeConfig` (`npx -y @apm-fun/cli@0.2.0 schema createCopyTradeConfig`); generic tasks reject `fomo_handle`.
-- **Standalone auto-sell**: Use `*AutoSellTask` tools (`npx -y @apm-fun/cli@0.2.0 ops AutoSellTask`).
+- **FOMO-handle copy trading** (copying a FOMO user's own trades, not `fomo_callout`): Use `createCopyTradeConfig` (`npx -y @apm-fun/cli@0.3.0 schema createCopyTradeConfig`); generic tasks reject `fomo_handle`.
+- **Standalone auto-sell**: Use `*AutoSellTask` tools (`npx -y @apm-fun/cli@0.3.0 ops AutoSellTask`).
 
 ## References
 

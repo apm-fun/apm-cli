@@ -14,7 +14,7 @@
 npx skills add apm-fun/apm-cli
 ```
 
-Skill 内所有命令均使用 `npx -y @apm-fun/cli@0.2.0 ...`，无需全局安装即可在任意新会话中运行。
+Skill 内所有命令均使用 `npx -y @apm-fun/cli@0.3.0 ...`，无需全局安装即可在任意新会话中运行。
 
 ### 可选：全局安装短命令 `apm-fun`
 
@@ -35,26 +35,26 @@ npm i -g @apm-fun/cli
 通过 OAuth 2.0 发现（优先跟随 `WWW-Authenticate: Bearer resource_metadata=...`）、动态客户端注册、PKCE（S256）与 `127.0.0.1` 本地回调完成登录：
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 login
+npx -y @apm-fun/cli@0.3.0 login
 ```
 
 无浏览器环境（远程服务器 / SSH）使用无头模式，在别处完成授权后将完整回调 URL 粘贴回终端：
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 login --headless
+npx -y @apm-fun/cli@0.3.0 login --headless
 ```
 
 查看登录状态、URL 匹配情况与已授予权限（OAuth 不返回账号标识，可通过 `call listWallets` 查看账号钱包）：
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 status
-npx -y @apm-fun/cli@0.2.0 call listWallets
+npx -y @apm-fun/cli@0.3.0 status
+npx -y @apm-fun/cli@0.3.0 call listWallets
 ```
 
 退出登录并清理本地凭证：
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 logout
+npx -y @apm-fun/cli@0.3.0 logout
 ```
 
 ## 三个可复现示例
@@ -63,44 +63,44 @@ npx -y @apm-fun/cli@0.2.0 logout
 
 ```bash
 # 1. 查看账号可用钱包
-npx -y @apm-fun/cli@0.2.0 call listWallets
+npx -y @apm-fun/cli@0.3.0 call listWallets
 
 # 2. 获取服务端示例（返回结果包；取其中一条示例的 `request` 对象保存为 draft.json）
-npx -y @apm-fun/cli@0.2.0 task example --chain solana --kind wallet_copy
+npx -y @apm-fun/cli@0.3.0 task example --chain solana --kind wallet_copy
 
 # 3. 填入钱包、目标地址、金额与滑点后，做写入前校验
-npx -y @apm-fun/cli@0.2.0 task validate --json @draft.json
+npx -y @apm-fun/cli@0.3.0 task validate --json @draft.json
 
 # 4. 创建任务（恒为暂停状态；输出 idempotency_key 供安全重试）
-npx -y @apm-fun/cli@0.2.0 task create --json @draft.json
+npx -y @apm-fun/cli@0.3.0 task create --json @draft.json
 
 # 5. 读取 ETag、核对全部关键参数并确认后，启动 7×24 运行
-npx -y @apm-fun/cli@0.2.0 task get <task_id>
-npx -y @apm-fun/cli@0.2.0 task resume <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task get <task_id>
+npx -y @apm-fun/cli@0.3.0 task resume <task_id> --if-match "<etag>"
 ```
 
-> 按 **FOMO 用户名** 跟单请使用 `createCopyTradeConfig`（`npx -y @apm-fun/cli@0.2.0 schema createCopyTradeConfig`），通用策略任务入口不接受 `fomo_handle`。
+> 按 **FOMO 用户名** 跟单请使用 `createCopyTradeConfig`（`npx -y @apm-fun/cli@0.3.0 schema createCopyTradeConfig`），通用策略任务入口不接受 `fomo_handle`。
 
 ### 2. 怎样查询一个策略任务的收益与执行结果
 
 ```bash
 # 查看任务列表（每个任务一条摘要；加 --full 输出完整配置），并读取单条任务及其 ETag
-npx -y @apm-fun/cli@0.2.0 task list
-npx -y @apm-fun/cli@0.2.0 task get <task_id>
+npx -y @apm-fun/cli@0.3.0 task list
+npx -y @apm-fun/cli@0.3.0 task get <task_id>
 
 # 直接查询该任务的收益、成交、订单与持仓
-npx -y @apm-fun/cli@0.2.0 task performance <task_id>
-npx -y @apm-fun/cli@0.2.0 task trades <task_id> --page 1 --limit 20
-npx -y @apm-fun/cli@0.2.0 task orders <task_id> --limit 20
-npx -y @apm-fun/cli@0.2.0 task positions <task_id>
+npx -y @apm-fun/cli@0.3.0 task performance <task_id>
+npx -y @apm-fun/cli@0.3.0 task trades <task_id> --page 1 --limit 20
+npx -y @apm-fun/cli@0.3.0 task orders <task_id> --limit 20
+npx -y @apm-fun/cli@0.3.0 task positions <task_id>
 ```
 
 #### 批量复盘与历史配置
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task performance-many --all --window 1d --sort window_realized_desc --limit 20
-npx -y @apm-fun/cli@0.2.0 task versions <id>
-npx -y @apm-fun/cli@0.2.0 task version <id> <spec_hash>
+npx -y @apm-fun/cli@0.3.0 task performance-many --all --window 1d --sort window_realized_desc --limit 20
+npx -y @apm-fun/cli@0.3.0 task versions <id>
+npx -y @apm-fun/cli@0.3.0 task version <id> <spec_hash>
 ```
 
 - 从 `--ids <id,id>`、`--label <标签>`、`--group <组编号>`、`--all` 中选一个，可加 `--chain`。只有显式编号能查询已删除任务。只有 `--label` 和 `--all` 会先分页列出任务。`--group` 由服务端一次查询当前成员和最近移出组的成员。每批最多 2,000 个编号，调用一次收益接口，消耗一次分析额度。合计覆盖所有批次，合并排序后才取 `--limit` 条，省略时显示所有成交任务。
@@ -112,28 +112,28 @@ npx -y @apm-fun/cli@0.2.0 task version <id> <spec_hash>
 
 ```bash
 # 1. 先查询订单实时状态，确认不是止盈止损保护单
-npx -y @apm-fun/cli@0.2.0 order status <order_id> --chain solana
+npx -y @apm-fun/cli@0.3.0 order status <order_id> --chain solana
 
 # 2. 在同一条链上执行撤单
-npx -y @apm-fun/cli@0.2.0 order cancel <order_id> --chain solana
+npx -y @apm-fun/cli@0.3.0 order cancel <order_id> --chain solana
 ```
 
 ### 4. Hyperliquid 开户与下单
 
 使用 `portfolio:read` 权限，你可以查看永续合约行情和排行榜、按地址查询交易员信息，或查看自己的账户历史记录（[查询示例](plugin/skills/apm/references/hyperliquid.md#markets-traders-and-account-history)）。
 
-先运行 `npx -y @apm-fun/cli@0.2.0 call getPerpAccount`。如果 `data` 为 `null`，用 `npx -y @apm-fun/cli@0.2.0 schema openPerpAccount` 查看开户说明。开户会创建一个归你所有的 Privy 钱包，你可以在网站导出私钥。APM 的交易代理可以下单、撤单和设置杠杆，不能提现。你还会授权最高 1% 的平台费，以及向 APM 结算地址转入 USDC。
+先运行 `npx -y @apm-fun/cli@0.3.0 call getPerpAccount`。如果 `data` 为 `null`，用 `npx -y @apm-fun/cli@0.3.0 schema openPerpAccount` 查看开户说明。开户会创建一个归你所有的 Privy 钱包，你可以在网站导出私钥。APM 的交易代理可以下单、撤单和设置杠杆，不能提现。你还会授权最高 1% 的平台费，以及向 APM 结算地址转入 USDC。
 
 > 现在不收平台费。以后预计永续约 0.05%、现货卖出约 0.1%。授权的 1% 只是上限。
 
-明确确认后再运行 `npx -y @apm-fun/cli@0.2.0 call openPerpAccount`。新地址首次入金时，Hyperliquid 收取 1 USDC 激活费。详见[出入金和杠杆说明](plugin/skills/apm/references/hyperliquid.md)。
+明确确认后再运行 `npx -y @apm-fun/cli@0.3.0 call openPerpAccount`。新地址首次入金时，Hyperliquid 收取 1 USDC 激活费。详见[出入金和杠杆说明](plugin/skills/apm/references/hyperliquid.md)。
 
 用账户的 `address` 填写 `wallet`。参考[下单示例](plugin/skills/apm/references/orders.md#hyperliquid)，每笔操作都要先确认。永续合约卖单如果没有设置只减仓，可能会开空。撤单会同时取消附带的止盈止损单。
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 schema placeHLOrder
-npx -y @apm-fun/cli@0.2.0 order buy --chain hyperliquid --json @order.json
-npx -y @apm-fun/cli@0.2.0 order status <order_id> --chain hyperliquid
+npx -y @apm-fun/cli@0.3.0 schema placeHLOrder
+npx -y @apm-fun/cli@0.3.0 order buy --chain hyperliquid --json @order.json
+npx -y @apm-fun/cli@0.3.0 order status <order_id> --chain hyperliquid
 ```
 
 返回 `status: "failed"` 时退出码为 1，表示订单被拒绝、没有成交，但随单发送的杠杆设置可能已经生效。如果实时状态显示 `outcome_unknown: true`，不要重新下单。
@@ -145,10 +145,10 @@ npx -y @apm-fun/cli@0.2.0 order status <order_id> --chain hyperliquid
 `task patch`、`task pause`、`task resume`、`task delete` 均强制要求传入 `task get` 返回的 `--if-match <etag>`，绝不会在后台自动重读覆盖他人修改。`task patch` 只把 `--json` 中给出的字段作为 `body` 提交（RFC 7386 Merge Patch，`null` 表示删除字段）：
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task get <task_id>
-npx -y @apm-fun/cli@0.2.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Solana 跟单 v2"}'
-npx -y @apm-fun/cli@0.2.0 task pause <task_id> --if-match "<etag>"
-npx -y @apm-fun/cli@0.2.0 task delete <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task get <task_id>
+npx -y @apm-fun/cli@0.3.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Solana 跟单 v2"}'
+npx -y @apm-fun/cli@0.3.0 task pause <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task delete <task_id> --if-match "<etag>"
 ```
 
 - 遇到 `412 Precondition Failed` 时，重新 `task get`、对比差异并确认后再用新 ETag 提交。
@@ -157,16 +157,16 @@ npx -y @apm-fun/cli@0.2.0 task delete <task_id> --if-match "<etag>"
 ### 批量修改、暂停、恢复任务
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.2.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
-npx -y @apm-fun/cli@0.2.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task patch-many --set <path>=<value> [--set ...] (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task pause-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
+npx -y @apm-fun/cli@0.3.0 task resume-many (--label <label> | --chain <chain> | --ids <id,id> | --all) [--apply]
 ```
 
 `--set` 的左边是任务策略里的字段路径（和 `task get` 显示的一致，数组位置用数字），右边是新值。不加 `--apply` 时只列出每个任务会改什么、改之前和改之后的值：
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
-npx -y @apm-fun/cli@0.2.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
+npx -y @apm-fun/cli@0.3.0 task patch-many --label alpha --set exec.buy.fee.slippage_bps=1500
+npx -y @apm-fun/cli@0.3.0 task patch-many --chain solana --set strategies.0.entries.0.do.buy.sizing.amount=0.2 --apply
 ```
 
 - 运行中的任务会先暂停、修改、再恢复。恢复后任务开始新一轮运行，跟买次数、连亏计数、创建者计数会重置。
@@ -181,8 +181,8 @@ npx -y @apm-fun/cli@0.2.0 task patch-many --chain solana --set strategies.0.entr
 `task swap-wallet` 把使用同一托管钱包下单的任务换到另一个托管钱包。不加 `--apply` 时只列出会改哪些任务，不做任何修改：
 
 ```bash
-npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
-npx -y @apm-fun/cli@0.2.0 task swap-wallet --from <old_address> --to <new_address> --apply
+npx -y @apm-fun/cli@0.3.0 task swap-wallet --from <old_address> --to <new_address> [--chain <chain>] [--label <label>]
+npx -y @apm-fun/cli@0.3.0 task swap-wallet --from <old_address> --to <new_address> --apply
 ```
 
 - 运行中的任务会先暂停、换钱包、再恢复，因为任务只有在暂停时才能改钱包。恢复后任务开始新一轮运行，跟买次数、连亏计数、创建者计数会重置。恢复失败的任务保持暂停，并在结果里列出。

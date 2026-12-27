@@ -12,8 +12,8 @@ This copies a FOMO user's own trades; following their fomo.family thesis callout
 
 Inspect its live schema and invoke via `call`:
 ```bash
-npx -y @apm-fun/cli@0.2.0 schema createCopyTradeConfig
-npx -y @apm-fun/cli@0.2.0 call createCopyTradeConfig --json @copy-fomo.json
+npx -y @apm-fun/cli@0.3.0 schema createCopyTradeConfig
+npx -y @apm-fun/cli@0.3.0 call createCopyTradeConfig --json @copy-fomo.json
 ```
 
 Apply the same confirmation rule (recap chain, wallet, target FOMO handle, amounts, and slippage before executing).
@@ -24,9 +24,9 @@ Standalone auto-sell rules are independent resources (`/v1/auto-sell-tasks`), no
 
 Discover and inspect the `*AutoSellTask` tools on demand:
 ```bash
-npx -y @apm-fun/cli@0.2.0 ops AutoSellTask
-npx -y @apm-fun/cli@0.2.0 schema createAutoSellTask
-npx -y @apm-fun/cli@0.2.0 call createAutoSellTask --json @autosell.json
+npx -y @apm-fun/cli@0.3.0 ops AutoSellTask
+npx -y @apm-fun/cli@0.3.0 schema createAutoSellTask
+npx -y @apm-fun/cli@0.3.0 call createAutoSellTask --json @autosell.json
 ```
 
 Recap chain, wallet, token/conditions, and trigger thresholds before creating, updating, or deleting an auto-sell task.
