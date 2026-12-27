@@ -135,8 +135,8 @@ export async function applyStep(
   sleep: Sleep,
   decide: (task: TaskRow) => Step | Promise<Step>,
 ): Promise<TaskResult> {
-  const write = (operation: string, etag: string, body?: Record<string, unknown>) =>
-    callOk(invoker, operation, { path: { id }, headers: { "If-Match": etag }, ...(body ? { body } : {}) }, sleep);
+  const write = (operation: string, etag: string, args?: Record<string, unknown>) =>
+    callOk(invoker, operation, { path: { id }, headers: { "If-Match": etag }, ...args }, sleep);
   // Where this task stands, so a failure says what state it was left in.
   let state = "not changed";
   let changed = false;
@@ -154,14 +154,14 @@ export async function applyStep(
     const wasRunning = isRunning(current.task);
     if (wasRunning) {
       sent = true;
-      await write(ops.taskPause, current.etag);
+      await write(ops.taskPause, current.etag, { query: { close_position: "false" } });
       sent = false;
       state = "paused, not changed";
     }
     current = await waitSynced(invoker, ops.taskGet, id, sleep);
     try {
       sent = true;
-      await write(ops.taskPatch, current.etag, step.patch);
+      await write(ops.taskPatch, current.etag, { body: step.patch });
       sent = false;
       changed = true;
       state = wasRunning ? "changed, left paused" : "changed";

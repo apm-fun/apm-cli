@@ -146,10 +146,13 @@ describe("task patch-many", () => {
   });
 
   it("pauses, changes and resumes a running task; paused tasks stay paused", async () => {
-    const { invoker, writes, specs } = makeInvoker([{ id: "live", enabled: true }, { id: "idle" }]);
+    const { invoker, callTool, writes, specs } = makeInvoker([{ id: "live", enabled: true }, { id: "idle" }]);
     const out = await run(invoker, { sets: slippage, apply: true });
     expect(out.data).toMatchObject({ changed: 2, results: [{ task_id: "live", resumed: true }, { task_id: "idle" }] });
     expect(writes()).toEqual(["pauseStrategyTask:live", "updateStrategyTask:live", "resumeStrategyTask:live", "updateStrategyTask:idle"]);
+    expect(callTool).toHaveBeenCalledWith(OPS.taskPause, {
+      path: { id: "live" }, headers: { "If-Match": '"live-v1"' }, query: { close_position: "false" },
+    });
     expect(specs.get("live")!.enabled).toBe(true);
     expect(specs.get("idle")!.enabled).toBe(false);
   });

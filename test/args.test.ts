@@ -100,7 +100,7 @@ describe("CLI argument-to-tool-call mapping (authoritative server contract)", ()
       summary: true,
     });
 
-    // Pause, resume, delete require --if-match; close_position is query string "true" only when given
+    // Omit the query unless a position choice was given.
     expect(await parseCliArgs(["task", "resume", "task-123", "--if-match", '"v1"'])).toEqual({
       kind: "call",
       operation: MCP_OPS.taskResume,
@@ -111,17 +111,17 @@ describe("CLI argument-to-tool-call mapping (authoritative server contract)", ()
       operation: MCP_OPS.taskPause,
       args: { path: { id: "task-123" }, headers: { "If-Match": '"v1"' } },
     });
-    expect(
-      await parseCliArgs(["task", "pause", "task-123", "--if-match", '"v1"', "--close-position"]),
-    ).toEqual({
-      kind: "call",
-      operation: MCP_OPS.taskPause,
-      args: {
-        path: { id: "task-123" },
-        headers: { "If-Match": '"v1"' },
-        query: { close_position: "true" },
-      },
-    });
+    for (const [flag, value] of [["--close-position", "true"], ["--keep-position", "false"]] as const) {
+      expect(await parseCliArgs(["task", "pause", "task-123", "--if-match", '"v1"', flag])).toEqual({
+        kind: "call",
+        operation: MCP_OPS.taskPause,
+        args: {
+          path: { id: "task-123" },
+          headers: { "If-Match": '"v1"' },
+          query: { close_position: value },
+        },
+      });
+    }
     expect(await parseCliArgs(["task", "delete", "task-123", "--if-match", '"v1"'])).toEqual({
       kind: "call",
       operation: MCP_OPS.taskDelete,
@@ -188,6 +188,13 @@ describe("CLI argument-to-tool-call mapping (authoritative server contract)", ()
     await expect(parseCliArgs(["task", "pause", "task-1"])).rejects.toThrow(/--if-match/);
     await expect(parseCliArgs(["task", "resume", "task-1"])).rejects.toThrow(/--if-match/);
     await expect(parseCliArgs(["task", "delete", "task-1"])).rejects.toThrow(/--if-match/);
+    await expect(
+      parseCliArgs(["task", "pause", "task-1", "--if-match", '"v1"', "--close-position", "--keep-position"]),
+    ).rejects.toThrow(/--close-position.*--keep-position/);
+    for (const action of ["delete", "resume"]) {
+      await expect(parseCliArgs(["task", action, "task-1", "--if-match", '"v1"', "--keep-position"]))
+        .rejects.toThrow(/Unknown flag: --keep-position/);
+    }
     await expect(parseCliArgs(["task", "positions", "task-1", "--limit", "10"])).rejects.toThrow(
       /Unknown flag/,
     );

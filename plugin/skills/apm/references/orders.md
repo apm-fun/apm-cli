@@ -55,7 +55,9 @@ On `502 DELIVERY_OUTCOME_UNKNOWN` (exit 2), use `error.order_id` surfaced as `or
 npx -y @apm-fun/cli@0.3.0 order status <order_id> --chain hyperliquid
 ```
 
-Before `npx -y @apm-fun/cli@0.3.0 order cancel <order_id> --chain hyperliquid` (`cancelHLOrder`), identify any TP/SL protection order and warn that cancellation also removes attached TP/SL. Get explicit confirmation. For `409 ORDER_NOT_CANCELLABLE` or `CANCEL_REJECTED`, check status. Retry cancellation only if still open (`error.status` of `open`).
+Before `npx -y @apm-fun/cli@0.3.0 order cancel <order_id> --chain hyperliquid` (`cancelHLOrder`), identify any TP/SL protection order and warn that cancellation also removes attached TP/SL. Get explicit confirmation. For `409 ORDER_NOT_CANCELLABLE` or `CANCEL_REJECTED`, check status. Retry cancellation only if still open (`error.status` of `open`) and authorization is valid.
+
+**`AGENT_NOT_AUTHORIZED`** appears in `error_code` on a failed order or rejected leverage change, or in the server's `error.rejection_code` on `409 CANCEL_REJECTED` (CLI path `error.response.error.rejection_code`). APM's trading authorization on the HL account expired or was revoked. Placing, cancelling, closing and copying all stop. Do not retry, reopen the account or deposit. Tell the user that open positions and resting orders remain on Hyperliquid. Ask them to contact APM support.
 
 ## Unknown Placement Outcomes (Exit Code 2)
 

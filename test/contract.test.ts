@@ -261,6 +261,11 @@ describe("alias contract against test/fixtures/server-tool-shapes.json (via real
       expectedOp: "pauseStrategyTask",
     },
     {
+      label: "task pause (--keep-position)",
+      argv: ["task", "pause", "task-1", "--if-match", '"v1"', "--keep-position"],
+      expectedOp: "pauseStrategyTask",
+    },
+    {
       label: "task resume",
       argv: ["task", "resume", "task-1", "--if-match", '"v1"'],
       expectedOp: "resumeStrategyTask",

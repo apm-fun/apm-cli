@@ -94,7 +94,11 @@ Put the spec above under the top-level `spec` key in `draft.json`. Use `copytrad
 2. Recap the account, market, leaders, sizing, leverage mode, margin mode, reverse, caps, price protection and slippage. Get confirmation, then create paused with `npx -y @apm-fun/cli@0.3.0 task create --json @draft.json`.
 3. Read `task get <task_id>`, confirm the live settings again and run `npx -y @apm-fun/cli@0.3.0 task resume <task_id> --if-match "<etag>"` only after approval.
 
-For existing tasks use the patch, pause, resume and delete commands below, or select `--chain hyperliquid` for batch previews. `patch-many` uses the same draft validation, so check `invalid` for rejected tasks. Read execution records with `npx -y @apm-fun/cli@0.3.0 call listPerpCopyRecords --json '{"path":{"task_id":"<task_id>"}}'`.
+For existing tasks use the patch, pause, resume and delete commands below, or select `--chain hyperliquid` for batch previews. `patch-many` uses the same draft validation, so check `invalid` for rejected tasks.
+
+**Ask the user how to stop a running HL task.** Run `task pause <task_id> --if-match "<etag>"` with their explicit choice of `--keep-position` or `--close-position`. Omitting both returns `400 validation_error` with `close_position_required` in the details. `pause-many` always leaves positions open, as does the pause before a batch edit. Explain that the task no longer manages any perp left open. Deleting a running task returns `409 task_must_stop_before_delete`. Pause it, read the new ETag, then delete it.
+
+**Check HL results separately.** `task performance`, `task positions` and `task performance-many` cover Solana, BSC and Robinhood only. `task performance-many --all` silently omits HL tasks, as do queries by label or IDs. For [HL results](hyperliquid.md), use `getPerpOverview` for per-task position shares and `listPerpCopyRecords` for execution records. For fills, use `listPerpAccountFills` and inspect `task_splits`. `task trades` does not cover HL.
 
 ## Safe Patching and State Transitions (`--if-match`)
 
@@ -103,7 +107,7 @@ For existing tasks use the patch, pause, resume and delete commands below, or se
 ```bash
 npx -y @apm-fun/cli@0.3.0 task get <task_id>
 npx -y @apm-fun/cli@0.3.0 task patch <task_id> --if-match "<etag>" --json '{"name":"Updated Name"}'
-npx -y @apm-fun/cli@0.3.0 task pause <task_id> --if-match "<etag>"
+npx -y @apm-fun/cli@0.3.0 task pause <task_id> --if-match "<etag>" --keep-position
 npx -y @apm-fun/cli@0.3.0 task delete <task_id> --if-match "<etag>"
 ```
 
@@ -111,7 +115,8 @@ npx -y @apm-fun/cli@0.3.0 task delete <task_id> --if-match "<etag>"
 - Send **only the changed fields** to `task patch` (`updateStrategyTask`; RFC 7386 Merge Patch; `null` removes a field).
 - On `412 Precondition Failed`: re-run `task get`, show the diff to the user, and re-confirm before retrying with the new ETag.
 - `labels` are not covered by ETag versioning. Only include `labels` when the user explicitly asks to change them, and show the full replacement first.
-- Adding `--close-position` to `pause` or `delete` sends `query: { close_position: "true" }` and sells the task's holdings — this **requires a separate confirmation** from the user.
+- Use `--keep-position` on `pause` to leave positions open (`close_position: "false"`). On chains other than HL, omitting both flags has the same effect.
+- Use `--close-position` on `pause` or `delete` to request closing the task's positions (`close_position: "true"`). Get **separate confirmation** first.
 
 ## Change, Pause or Resume Many Tasks (`patch-many`, `pause-many`, `resume-many`)
 
@@ -133,7 +138,7 @@ npx -y @apm-fun/cli@0.3.0 task patch-many --chain solana --set strategies.0.entr
 3. Rerun with `--apply`. Values are checked with the server before a task is touched, so a bad value never pauses anything. If a change is rejected after a running task was paused, the task is resumed unchanged.
 4. A path that exists in only some tasks changes only those tasks. `--set` cannot change `enabled`; use `pause-many` and `resume-many`. `pause-many` never closes positions.
 5. `pause-many --apply` sends running tasks to `batchPauseStrategyTasks` in groups of up to 100. It uses the listed version as a quoted ETag (version 7 becomes `"7"`). An older gateway without that operation returns an error.
-6. Inspect every item in the raw response. For any `call` operation that succeeds at the tool level with HTTP 200, a nonempty `response.data.results` array with numeric `status_code` on every item determines the exit code. Any `code="unknown"` or status ≥ 500 takes precedence with exit 2. Otherwise any status ≥ 400, including `version_conflict` (412), gives exit 1. The rest give exit 0, including 202. Missing requested items in `batchPauseStrategyTasks` or `batchResumeStrategyTasks` also give exit 2. Re-read affected tasks before deciding whether to retry. A raw pause item with `close_position=true` requires separate confirmation. Verify any sale through filled sell orders in `task orders <id>`.
+6. Inspect every item in the raw response. For any `call` operation that succeeds at the tool level with HTTP 200, a nonempty `response.data.results` array with numeric `status_code` on every item determines the exit code. Any `code="unknown"` or status ≥ 500 takes precedence with exit 2. Otherwise any status ≥ 400, including `version_conflict` (412), gives exit 1. The rest give exit 0, including 202. Missing requested items in `batchPauseStrategyTasks` or `batchResumeStrategyTasks` also give exit 2. Re-read affected tasks before deciding whether to retry. A raw pause item with `close_position=true` requires separate confirmation. Verify closes with [HL fills and position shares](#hyperliquid-copy-tasks) or, on other chains, filled sell orders in `task orders <id>`.
 
 ## Change the Execution Wallet on Many Tasks (`task swap-wallet`)
 

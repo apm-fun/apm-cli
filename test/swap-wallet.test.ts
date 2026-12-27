@@ -157,7 +157,7 @@ describe("task swap-wallet", () => {
   });
 
   it("pauses a running task, waits for the engine, changes the wallet and resumes with fresh ETags", async () => {
-    const { invoker, writes } = makeInvoker([[task("live", "solana", [SOL_A], true)]], { syncingReads: 2 });
+    const { invoker, callTool, writes } = makeInvoker([[task("live", "solana", [SOL_A], true)]], { syncingReads: 2 });
     const out = await executeTaskSwapWallet(invoker, { ops: OPS, from: SOL_A, to: SOL_B, apply: true, sleep });
     expect(out.exitCode).toBe(0);
     expect(out.data).toMatchObject({ changed: 1, results: [{ task_id: "live", result: "changed", resumed: true }] });
@@ -166,6 +166,9 @@ describe("task swap-wallet", () => {
       'updateStrategyTask:live:"live-v2"',
       'resumeStrategyTask:live:"live-v3"',
     ]);
+    expect(callTool).toHaveBeenCalledWith(OPS.taskPause, {
+      path: { id: "live" }, headers: { "If-Match": '"live-v1"' }, query: { close_position: "false" },
+    });
   });
 
   it("leaves a task paused and says so when resume is rejected; a rejected change is not resumed", async () => {

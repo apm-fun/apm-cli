@@ -62,6 +62,7 @@ const FLAG_OPTIONS = {
   headless: { type: "boolean" },
   refresh: { type: "boolean" },
   "close-position": { type: "boolean" },
+  "keep-position": { type: "boolean" },
   full: { type: "boolean" },
   apply: { type: "boolean" },
   all: { type: "boolean" },
@@ -192,18 +193,21 @@ function taskReadSpec(
   };
 }
 
-function taskTransitionSpec(op: string, action: string, allowClosePosition: boolean): SubcommandBuilder {
+function taskTransitionSpec(op: string, action: string, ...flags: ("close-position" | "keep-position")[]): SubcommandBuilder {
   return async (idArg, values) => {
-    allow(values, allowClosePosition ? ["if-match", "close-position"] : ["if-match"]);
+    allow(values, ["if-match", ...flags]);
     const id = req(idArg, `task id: apm-fun task ${action} <id> --if-match <etag>`);
     const ifMatch = req(
       values["if-match"] as string | undefined,
       "--if-match <etag> (read from 'apm-fun task get <id>')",
     );
     const args: Record<string, unknown> = { path: { id }, headers: { "If-Match": ifMatch } };
-    if (allowClosePosition && values["close-position"] === true) {
-      args.query = { close_position: "true" };
+    const close = values["close-position"] === true;
+    const keep = values["keep-position"] === true;
+    if (close && keep) {
+      throw new Error("task pause: --close-position and --keep-position cannot be used together.");
     }
+    if (close || keep) args.query = { close_position: String(close) };
     return { kind: "call", operation: op, args };
   };
 }
@@ -339,9 +343,9 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
     "patch-many": taskManySpec("patch"),
     "pause-many": taskManySpec("pause"),
     "resume-many": taskManySpec("resume"),
-    pause: taskTransitionSpec(MCP_OPS.taskPause, "pause", true),
-    resume: taskTransitionSpec(MCP_OPS.taskResume, "resume", false),
-    delete: taskTransitionSpec(MCP_OPS.taskDelete, "delete", true),
+    pause: taskTransitionSpec(MCP_OPS.taskPause, "pause", "close-position", "keep-position"),
+    resume: taskTransitionSpec(MCP_OPS.taskResume, "resume"),
+    delete: taskTransitionSpec(MCP_OPS.taskDelete, "delete", "close-position"),
     example: async (_arg, values) => {
       allow(values, ["chain", "kind"]);
       const query = buildQuery(values, ["chain", "kind"]);

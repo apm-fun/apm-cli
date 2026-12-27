@@ -47,7 +47,8 @@ Usage:
   apm-fun task patch-many --set <path>=<value> [--set ...] (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
   apm-fun task pause-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
   apm-fun task resume-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
-  apm-fun task pause <id> --if-match <etag> [--close-position]
+  apm-fun task pause <id> --if-match <etag> [--close-position | --keep-position]
+    Choose one position flag when stopping a running Hyperliquid task.
   apm-fun task resume <id> --if-match <etag>
   apm-fun task delete <id> --if-match <etag> [--close-position]
   apm-fun task trades <id> [--page <n>] [--limit <n>] [--outcome <success|failed|filtered>] [--since <rfc3339>]
