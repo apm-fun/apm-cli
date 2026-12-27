@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { parseArgs } from "node:util";
+import { ORDER_OPS, orderRoute } from "./orders.js";
 import { parseFieldSet, type FieldSet, type TaskSelection } from "./taskMany.js";
 
 export const MCP_OPS = {
@@ -22,9 +23,7 @@ export const MCP_OPS = {
   taskVersion: "getStrategyTaskVersion",
   taskBatchPause: "batchPauseStrategyTasks",
   walletList: "listWallets",
-  orderPlace: "placeCellOrder",
-  orderCancel: "cancelCellOrder",
-  orderStatus: "getCellOrderStatus",
+  ...ORDER_OPS,
 } as const;
 
 export interface PerformanceQuery {
@@ -63,6 +62,7 @@ const FLAG_OPTIONS = {
   headless: { type: "boolean" },
   refresh: { type: "boolean" },
   "close-position": { type: "boolean" },
+  "keep-position": { type: "boolean" },
   full: { type: "boolean" },
   apply: { type: "boolean" },
   all: { type: "boolean" },
@@ -193,18 +193,21 @@ function taskReadSpec(
   };
 }
 
-function taskTransitionSpec(op: string, action: string, allowClosePosition: boolean): SubcommandBuilder {
+function taskTransitionSpec(op: string, action: string, ...flags: ("close-position" | "keep-position")[]): SubcommandBuilder {
   return async (idArg, values) => {
-    allow(values, allowClosePosition ? ["if-match", "close-position"] : ["if-match"]);
+    allow(values, ["if-match", ...flags]);
     const id = req(idArg, `task id: apm-fun task ${action} <id> --if-match <etag>`);
     const ifMatch = req(
       values["if-match"] as string | undefined,
       "--if-match <etag> (read from 'apm-fun task get <id>')",
     );
     const args: Record<string, unknown> = { path: { id }, headers: { "If-Match": ifMatch } };
-    if (allowClosePosition && values["close-position"] === true) {
-      args.query = { close_position: "true" };
+    const close = values["close-position"] === true;
+    const keep = values["keep-position"] === true;
+    if (close && keep) {
+      throw new Error("task pause: --close-position and --keep-position cannot be used together.");
     }
+    if (close || keep) args.query = { close_position: String(close) };
     return { kind: "call", operation: op, args };
   };
 }
@@ -280,7 +283,7 @@ function orderPlaceSpec(side: "buy" | "sell"): SubcommandBuilder {
     const requestId = flagReqId ?? jsonReqId ?? (deps.generateRequestId ?? (() => crypto.randomUUID()))();
     return {
       kind: "order_place",
-      operation: MCP_OPS.orderPlace,
+      operation: orderRoute(chain).place,
       chain,
       side,
       requestId,
@@ -340,9 +343,9 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
     "patch-many": taskManySpec("patch"),
     "pause-many": taskManySpec("pause"),
     "resume-many": taskManySpec("resume"),
-    pause: taskTransitionSpec(MCP_OPS.taskPause, "pause", true),
-    resume: taskTransitionSpec(MCP_OPS.taskResume, "resume", false),
-    delete: taskTransitionSpec(MCP_OPS.taskDelete, "delete", true),
+    pause: taskTransitionSpec(MCP_OPS.taskPause, "pause", "close-position", "keep-position"),
+    resume: taskTransitionSpec(MCP_OPS.taskResume, "resume"),
+    delete: taskTransitionSpec(MCP_OPS.taskDelete, "delete", "close-position"),
     example: async (_arg, values) => {
       allow(values, ["chain", "kind"]);
       const query = buildQuery(values, ["chain", "kind"]);
@@ -368,13 +371,14 @@ const SUBCOMMANDS: Record<string, Record<string, SubcommandBuilder>> = {
       allow(values, ["chain"]);
       const chain = req(values.chain as string | undefined, "--chain <chain>");
       const orderId = req(orderIdArg, "order_id: apm-fun order cancel <order_id> --chain <chain>");
-      return { kind: "order_cancel", operation: MCP_OPS.orderCancel, chain, orderId };
+      return { kind: "order_cancel", operation: orderRoute(chain).cancel, chain, orderId };
     },
     status: async (orderIdArg, values) => {
       allow(values, ["chain"]);
       const chain = req(values.chain as string | undefined, "--chain <chain>");
       const orderId = req(orderIdArg, "order_id: apm-fun order status <order_id> --chain <chain>");
-      return { kind: "call", operation: MCP_OPS.orderStatus, args: { path: { chain, order_id: orderId } } };
+      const route = orderRoute(chain);
+      return { kind: "call", operation: route.status, args: { path: { ...route.path, order_id: orderId } } };
     },
   },
 };

@@ -47,7 +47,8 @@ Usage:
   apm-fun task patch-many --set <path>=<value> [--set ...] (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
   apm-fun task pause-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
   apm-fun task resume-many (--label <l> | --chain <c> | --ids <id,id> | --all) [--apply]
-  apm-fun task pause <id> --if-match <etag> [--close-position]
+  apm-fun task pause <id> --if-match <etag> [--close-position | --keep-position]
+    Choose one position flag when stopping a running Hyperliquid task.
   apm-fun task resume <id> --if-match <etag>
   apm-fun task delete <id> --if-match <etag> [--close-position]
   apm-fun task trades <id> [--page <n>] [--limit <n>] [--outcome <success|failed|filtered>] [--since <rfc3339>]
@@ -59,10 +60,15 @@ Usage:
   apm-fun task versions <id>
   apm-fun task version <id> <spec_hash>
 
-  apm-fun order buy --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
-  apm-fun order sell --chain <solana|bsc|robinhood> --json <@file|-|inline> [--request-id <id>]
-  apm-fun order cancel <order_id> --chain <solana|bsc|robinhood>
-  apm-fun order status <order_id> --chain <solana|bsc|robinhood>
+  apm-fun order buy --chain <solana|bsc|robinhood|hyperliquid> --json <@file|-|inline> [--request-id <id>]
+  apm-fun order sell --chain <solana|bsc|robinhood|hyperliquid> --json <@file|-|inline> [--request-id <id>]
+  apm-fun order cancel <order_id> --chain <solana|bsc|robinhood|hyperliquid>
+  apm-fun order status <order_id> --chain <solana|bsc|robinhood|hyperliquid>
+
+Hyperliquid: inspect with apm-fun schema <op>, then use apm-fun call <op> [--json ...]
+  Account: getPerpAccount, openPerpAccount, getPerpOverview
+  Funding: getPerpFunding, createPerpDeposit, getPerpDeposit, createPerpWithdrawal, getPerpWithdrawal
+  Leverage and copy records: updateHLLeverage, listPerpCopyRecords
 
 Exit codes:
   0  Success

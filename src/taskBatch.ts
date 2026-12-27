@@ -25,6 +25,9 @@ export const realSleep: Sleep = (ms) => new Promise<void>((resolve) => setTimeou
 export const RUNNING_NOTE =
   "Running tasks must be paused to be edited. With --apply each one is paused (positions stay open), changed, then resumed. Resuming starts a new run: follow counts, loss streaks and creator counts reset. A task that fails to resume is left paused.";
 
+export const HL_EDIT_NOTE =
+  "Running Hyperliquid tasks are changed without a pause: pausing one would turn its positions into manual holdings that the task no longer manages.";
+
 const SYNC_POLLS = 30;
 const SYNC_INTERVAL_MS = 2000;
 const RATE_LIMIT_RETRIES = 5;
@@ -127,6 +130,7 @@ export type TaskResult = Record<string, unknown> & { result: "changed" | "skippe
 /**
  * Apply one step to one task with fresh ETags. A running task is paused for a patch and resumed after it;
  * when the patch is rejected the task is resumed unchanged, so a bad value never leaves tasks stopped.
+ * Running Hyperliquid tasks are patched in place: a pause that keeps positions hands them over to manual for good.
  */
 export async function applyStep(
   invoker: McpInvoker,
@@ -151,8 +155,8 @@ export async function applyStep(
       await write(ops.taskResume, current.etag);
       return { result: "changed" };
     }
-    const wasRunning = isRunning(current.task);
-    if (wasRunning) {
+    const pauseToEdit = isRunning(current.task) && current.task.chain !== "hyperliquid";
+    if (pauseToEdit) {
       sent = true;
       await write(ops.taskPause, current.etag);
       sent = false;
@@ -164,9 +168,9 @@ export async function applyStep(
       await write(ops.taskPatch, current.etag, step.patch);
       sent = false;
       changed = true;
-      state = wasRunning ? "changed, left paused" : "changed";
+      state = pauseToEdit ? "changed, left paused" : "changed";
     } catch (err) {
-      if (wasRunning && err instanceof StepError && !err.unknownOutcome) {
+      if (pauseToEdit && err instanceof StepError && !err.unknownOutcome) {
         sent = false;
         current = await waitSynced(invoker, ops.taskGet, id, sleep);
         await write(ops.taskResume, current.etag);
@@ -174,12 +178,12 @@ export async function applyStep(
       }
       throw err;
     }
-    if (wasRunning) {
+    if (pauseToEdit) {
       current = await waitSynced(invoker, ops.taskGet, id, sleep);
       sent = true;
       await write(ops.taskResume, current.etag);
     }
-    return { result: "changed", ...(wasRunning ? { resumed: true } : {}) };
+    return { result: "changed", ...(pauseToEdit ? { resumed: true } : {}) };
   } catch (err) {
     const outcomeUnknown = err instanceof StepError ? err.unknownOutcome : sent && !(err instanceof PreSendError);
     return {
