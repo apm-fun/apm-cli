@@ -9,6 +9,7 @@ export interface TaskRow {
   version: number;
   spec?: Record<string, any>;
   engine?: { sync_state?: string };
+  run_state?: { reason?: string | null };
 }
 
 export interface BatchOps {
@@ -115,6 +116,10 @@ async function waitSynced(invoker: McpInvoker, operation: string, id: string, sl
 }
 
 export const isRunning = (task: TaskRow): boolean => task.spec?.enabled === true;
+
+/** Stopped by the system, not by the user. Pausing it records the stop as the user's own. */
+export const isSystemStopped = (task: TaskRow): boolean =>
+  !isRunning(task) && !!task.run_state?.reason && task.run_state.reason !== "manual";
 
 /** What to do with one task, decided from its freshly read state. */
 export type Step =

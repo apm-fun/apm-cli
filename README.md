@@ -149,7 +149,7 @@ npx -y @apm-fun/cli@0.2.0 task patch-many --chain solana --set strategies.0.entr
 
 - Running tasks are paused, changed, then resumed. Resuming starts a new run: follow counts, loss streaks and creator counts reset.
 - Values are checked with the server before any task is touched. Tasks that already have the values, or do not have that path, are listed as skipped.
-- Preview and confirm before `pause-many --apply`. Each batch pauses up to 100 running tasks using quoted list versions (e.g. `"7"`). Older gateways without batch pause return an error. Recheck conflicts and unknown outcomes with `task get <id>`.
+- Preview and confirm before `pause-many --apply`. Tasks the system already stopped are recorded as stopped by you. Each batch pauses up to 100 tasks using quoted list versions (e.g. `"7"`). Older gateways without batch pause return an error. Recheck conflicts and unknown outcomes with `task get <id>`.
 - For any operation, `call` prints the raw payload. On an HTTP 200 tool success, it checks a nonempty `response.data.results` array when every item has a numeric `status_code`. Any `code: "unknown"` or status of 500 or higher takes priority and exits with `2`. Otherwise any status of 400 or higher exits with `1`. All other results in such an array exit with `0`, including 202. A missing requested item in `batchPauseStrategyTasks` or `batchResumeStrategyTasks` also means exit `2`.
 - `resume-many` starts automated real-money trading on every listed task. `pause-many` never closes positions.
 - Every task gets its own result; exit code `1` means some failed, `2` means an outcome is unknown.

@@ -324,7 +324,7 @@ describe("task list summary", () => {
         {
           task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, spec_hash: "a".repeat(64), labels: ["x"],
           updated_at: "2026-11-16T13:26:15.634Z", run_state: { state: "stopped", reason: "low_balance" },
-          spec: { strategies: [{ id: "main" }], exec: { buy: {} } },
+          spec: { wallets: [{ address: "W1" }, { address: "W2" }], strategies: [{ id: "main" }], exec: { buy: {} } },
         },
       ],
       meta: { request_id: "r", next_cursor: "cur-2" },
@@ -346,7 +346,7 @@ describe("task list summary", () => {
     expect(out.data).toEqual({
       tasks: [{
         task_id: "t1", name: "Copy A", chain: "solana", status: "paused", version: 2, spec_hash: "a".repeat(64),
-        run_state: "stopped", run_reason: "low_balance", labels: ["x"], updated_at: "2026-11-16T13:26:15.634Z",
+        run_state: "stopped", run_reason: "low_balance", wallets: ["W1", "W2"], labels: ["x"], updated_at: "2026-11-16T13:26:15.634Z",
       }],
       next_cursor: "cur-2",
       hint: expect.stringContaining("task get"),

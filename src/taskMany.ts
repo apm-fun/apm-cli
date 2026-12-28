@@ -1,7 +1,7 @@
 import { batchErrorUnknown, batchTaskResults, type ExecutionOutput } from "./execution.js";
 import type { McpInvoker } from "./mcp.js";
 import {
-  applyStep, callOk, isRunning, listAllTasks, realSleep, RUNNING_NOTE, StepError, stepErrorOutput, summarize,
+  applyStep, callOk, isRunning, isSystemStopped, listAllTasks, realSleep, RUNNING_NOTE, StepError, stepErrorOutput, summarize,
   type BatchOps, type Sleep, type Step, type TaskResult, type TaskRow,
 } from "./taskBatch.js";
 
@@ -108,7 +108,7 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
     .filter((id) => !selected.some((task) => task.task_id === id))
     .map((id) => ({ task_id: id, reason: "not found among your tasks with these filters" }));
 
-  const base = (task: TaskRow) => ({ task_id: task.task_id, name: task.name, chain: task.chain, status: task.status, running: isRunning(task) });
+  const base = (task: TaskRow) => ({ task_id: task.task_id, name: task.name, chain: task.chain, status: task.status, running: isRunning(task), run_reason: task.run_state?.reason ?? null });
   const decide = async (task: TaskRow): Promise<Step & { changes?: Change[] }> => {
     if (action === "resume") return isRunning(task) ? { skip: "already running" } : { transition: "resume" };
     const edited = editSpec(task.spec ?? {}, params.sets);
@@ -125,7 +125,7 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
     for (const task of selected) {
       try {
         if (action === "pause") {
-          if (isRunning(task)) plan.push(base(task));
+          if (isRunning(task) || isSystemStopped(task)) plan.push(base(task));
           else skipped.push({ ...base(task), reason: "already paused" });
           continue;
         }
@@ -141,7 +141,7 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
       action === "resume"
         ? ["Resuming starts automated real-money trading on every listed task, and starts a new run: follow counts, loss streaks and creator counts reset."]
         : action === "pause"
-          ? ["Pausing stops new buys. Positions stay open and exit orders already placed keep working."]
+          ? ["Pausing stops new buys. Positions stay open and exit orders already placed keep working. A task the system already stopped (running false, with a run_reason) is recorded as stopped by you, so adding a wallet back does not restart it."]
           : plan.some((item) => item.running === true)
             ? [RUNNING_NOTE]
             : [];
@@ -165,9 +165,9 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
 
   const results: TaskResult[] = [];
   if (action === "pause") {
-    const running = selected.filter(isRunning);
-    for (let i = 0; i < running.length; i += 100) {
-      const batch = running.slice(i, i + 100);
+    const targets = selected.filter((task) => isRunning(task) || isSystemStopped(task));
+    for (let i = 0; i < targets.length; i += 100) {
+      const batch = targets.slice(i, i + 100);
       const items = batch.map(task => ({ id: task.task_id, if_match: `"${task.version}"` }));
       try {
         const { response } = await callOk(invoker, params.ops.taskBatchPause, { body: { items } }, sleep);
@@ -184,8 +184,26 @@ export async function executeTaskMany(invoker: McpInvoker, params: TaskManyParam
         }
       }
     }
+    // The batch reply has no stop reason, and an older server accepts the call without recording it: read the tasks back.
+    const recorded = new Set(targets.filter(isSystemStopped).map((task) => task.task_id));
+    const written = results.filter((row) => row.result === "changed" && recorded.has(row.task_id as string));
+    if (written.length) {
+      let after: Map<string, TaskRow> | undefined;
+      try {
+        after = new Map((await listAllTasks(invoker, params.ops.taskList, sleep, select.label)).map((task) => [task.task_id, task]));
+      } catch {
+        // Reported per task below: the call was accepted but its effect was not confirmed.
+      }
+      for (const row of written) {
+        const reason = after?.get(row.task_id as string)?.run_state?.reason ?? null;
+        if (reason === "manual") row.run_reason = reason;
+        else Object.assign(row, after
+          ? { result: "skipped", reason: "already paused; the stop reason was not changed", run_reason: reason }
+          : { result: "unknown", error: "already paused; could not read back whether the stop reason was changed" });
+      }
+    }
     for (const task of selected) {
-      if (!isRunning(task)) results.push({ ...base(task), result: "skipped", reason: "already paused" });
+      if (!targets.includes(task)) results.push({ ...base(task), result: "skipped", reason: "already paused" });
     }
     return summarize(results, { action, skipped });
   }

@@ -173,6 +173,7 @@ function summarizeTaskList(envelope: { response?: unknown }): unknown {
       spec_hash: task.spec_hash,
       run_state: runState?.state,
       run_reason: runState?.reason ?? null,
+      wallets: (task.spec as { wallets?: Array<{ address?: unknown }> } | undefined)?.wallets?.map((wallet) => wallet.address) ?? [],
       labels: task.labels,
       updated_at: task.updated_at,
     };
